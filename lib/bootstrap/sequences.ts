@@ -9,7 +9,7 @@ export async function initializeSequences(
   const modules = await client.query(`
     SELECT name, display_name, default_prefix, default_start, default_padding
     FROM ref_modules
-    WHERE status = true
+    WHERE status = true AND is_sequence_required = true
   `);
 
   for (const mod of modules.rows) {

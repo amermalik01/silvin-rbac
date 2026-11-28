@@ -1,81 +1,85 @@
 // lib/services/auth/permission.service.ts
 
-import { pool } from "@/lib/db";
+import { runQuery } from "@/lib/db";
+import type {
+  PermissionScope,
+  RbacCatalog,
+  RbacModule,
+  RbacPermission,
+  UserAccess,
+} from "@/types/rbac";
 
 export class PermissionService {
   /**
-   * LIST
+   * CATALOG
    */
-  // static async list() {
-  //   const result = await pool.query(
-  //     `
-  //     SELECT *
-  //     FROM auth_permissions
-  //     ORDER BY module, action
-  //     `,
-  //   );
+  static async catalog(): Promise<RbacCatalog> {
+    const [modules, permissions] = await Promise.all([
+      runQuery<RbacModule>(
+        `
+        SELECT name, display_name, parent_module
+        FROM ref_modules
+        WHERE status = true
+        ORDER BY id
+        `,
+      ),
+      runQuery<RbacPermission>(
+        `
+        SELECT p.id, p.module, p.action, p.code, p.display_name
+        FROM auth_permissions p
+        INNER JOIN ref_modules m ON m.name = p.module AND m.status = true
+        ORDER BY m.id, p.action
+        `,
+      ),
+    ]);
 
-  //   return result.rows;
-  // }
-
-  static async list() {
-    const result = await pool.query(`
-      SELECT 
-        p.id, 
-        p.module, 
-        m.parent_module, 
-        m.display_name AS module_display_name,
-        p.action, 
-        p.code, 
-        p.display_name 
-      FROM auth_permissions p
-      LEFT JOIN ref_modules m ON p.module = m.name
-      ORDER BY m.parent_module NULLS FIRST, p.module, p.action
-    `);
-
-    return result.rows;
+    return { modules: modules.rows, permissions: permissions.rows };
   }
 
   /**
-   * LIST BY MODULE
+   * USER ACCESS
    */
-  static async byModule(module: string) {
-    const result = await pool.query(
-      `
-      SELECT *
-      FROM auth_permissions
-      WHERE module = $1
-      ORDER BY action
-      `,
-      [module],
-    );
-
-    return result.rows;
-  }
-
-  /**
-   * USER PERMISSIONS
-   */
-  static async getUserPermissions(
+  static async getUserAccess(
     userId: string,
-  ): Promise<string[]> {
-    const result = await pool.query(
+    companyId: string,
+  ): Promise<UserAccess | null> {
+    const user = await runQuery<{ is_admin: boolean }>(
       `
-      SELECT DISTINCT p.code
-
-      FROM user_roles ur
-
-      INNER JOIN auth_role_permissions rp
-        ON rp.role_id = ur.role_id
-
-      INNER JOIN auth_permissions p
-        ON p.id = rp.permission_id
-
-      WHERE ur.user_id = $1
+      SELECT (is_platform_admin IS TRUE OR role = 'admin') AS is_admin
+      FROM users
+      WHERE id = $1
+        AND company_id = $2
+        AND status = 'active'
       `,
-      [userId],
+      [userId, companyId],
     );
 
-    return result.rows.map((r) => r.code);
+    if (!user.rows[0]) {
+      return null;
+    }
+
+    const grants = await runQuery<{ code: string; scope: PermissionScope }>(
+      `
+      SELECT p.code, MAX(rp.scope)::text AS scope
+      FROM user_roles ur
+      INNER JOIN auth_roles r
+        ON r.id = ur.role_id
+       AND r.company_id = ur.company_id
+       AND r.status = true
+      INNER JOIN auth_role_permissions rp ON rp.role_id = r.id
+      INNER JOIN auth_permissions p ON p.id = rp.permission_id
+      WHERE ur.user_id = $1
+        AND ur.company_id = $2
+      GROUP BY p.code
+      `,
+      [userId, companyId],
+    );
+
+    return {
+      userId,
+      companyId,
+      isAdmin: user.rows[0].is_admin,
+      permissions: new Map(grants.rows.map((g) => [g.code, g.scope])),
+    };
   }
 }
