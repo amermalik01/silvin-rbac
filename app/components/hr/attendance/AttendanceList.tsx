@@ -1,6 +1,7 @@
 // app/components/hr/attendance/AttendanceList.tsx
 "use client";
 
+import Can from "@/app/components/shared/Can";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Attendance } from "@/types/hr/attendance";
@@ -31,6 +32,7 @@ export default function AttendanceList() {
           + New Attendance
         </Link> */}
 
+        <Can permission="hr_attendance.create">
         <Button
           asChild
           size="sm"
@@ -41,6 +43,7 @@ export default function AttendanceList() {
             Create
           </Link>
         </Button>
+        </Can>
       </div>
 
       <table className="w-full border table-fixed text-xs">

@@ -7,11 +7,15 @@ import { ZodError } from "zod";
 
 import { authOptions } from "@/lib/auth";
 import { ProspectService } from "@/lib/services/sales/crm/prospect/prospect.service";
+import { guard } from "@/lib/auth/authorize";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export async function GET() {
+  const denied = await guard("prospect.view");
+  if (denied) return denied;
+
   try {
     const session = await getServerSession(authOptions);
     const companyId = session?.user?.company_id;
@@ -44,6 +48,9 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
+  const denied = await guard("prospect.create");
+  if (denied) return denied;
+
   try {
     const session = await getServerSession(authOptions);
     const companyId = session?.user?.company_id;

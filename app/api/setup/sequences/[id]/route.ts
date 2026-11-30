@@ -2,11 +2,15 @@
 
 import { NextResponse } from "next/server";
 import { pool } from "@/lib/db";
+import { guard } from "@/lib/auth/authorize";
 
 export async function PUT(
   req: Request,
   context: { params: Promise<{ id: string }> },
 ) {
+  const denied = await guard("admin");
+  if (denied) return denied;
+
   const { id } = await context.params;
 
   const { prefix, padding, display_name } = await req.json();

@@ -17,6 +17,8 @@ import {
 import { cn } from "@/lib/utils";
 import type { RbacCatalog, RbacRole } from "@/types/rbac";
 
+import Can from "@/app/components/shared/Can";
+
 import ConfirmDialog from "./ConfirmDialog";
 import PermissionMatrix from "./PermissionMatrix";
 import RoleForm from "./RoleForm";
@@ -212,10 +214,12 @@ export default function RoleManagement() {
               {roles.length} {roles.length === 1 ? "role" : "roles"} in your company
             </p>
           </div>
-          <Button variant="save" size="sm" onClick={openCreate}>
-            <Icon icon="solar:add-circle-linear" width={15} className="mr-1" />
-            New role
-          </Button>
+          <Can permission="hr_roles.create">
+            <Button variant="save" size="sm" onClick={openCreate}>
+              <Icon icon="solar:add-circle-linear" width={15} className="mr-1" />
+              New role
+            </Button>
+          </Can>
         </div>
 
         {roles.length > 5 && (
@@ -248,9 +252,11 @@ export default function RoleManagement() {
                   Create a role such as &quot;Accountant&quot;, then choose what it can do.
                 </p>
               </div>
-              <Button variant="save" size="sm" onClick={openCreate}>
-                Create your first role
-              </Button>
+              <Can permission="hr_roles.create">
+                <Button variant="save" size="sm" onClick={openCreate}>
+                  Create your first role
+                </Button>
+              </Can>
             </div>
           )}
 

@@ -4,8 +4,12 @@ import { NextResponse } from "next/server";
 import { pool } from "@/lib/db";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { guard } from "@/lib/auth/authorize";
 
 export async function GET(req: Request) {
+  const denied = await guard("crm.view");
+  if (denied) return denied;
+
   const session = await getServerSession(authOptions);
 
   if (!session) {
@@ -122,6 +126,9 @@ export async function GET(req: Request) {
 
 // CREATE account
 export async function POST(req: Request) {
+  const denied = await guard("crm.create");
+  if (denied) return denied;
+
   const session = await getServerSession(authOptions);
 
   if (!session) {

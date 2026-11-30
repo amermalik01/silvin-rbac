@@ -13,6 +13,7 @@ export default function DepartmentsTab() {
     <SetupDataGrid
       title="Departments"
       api="/api/hr/departments"
+      permissionModule="hr_department"
       fields={[
         { name: "name", label: "Name", required: true },
       ]}

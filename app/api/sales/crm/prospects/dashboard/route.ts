@@ -5,6 +5,7 @@ import { getServerSession } from "next-auth";
 
 import { authOptions } from "@/lib/auth";
 import { ProspectService } from "@/lib/services/sales/crm/prospect/prospect.service";
+import { guard } from "@/lib/auth/authorize";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -14,6 +15,9 @@ export const revalidate = 0;
  * KPI counts, status funnel, follow-ups due and recent activity.
  */
 export async function GET(request: NextRequest) {
+  const denied = await guard("prospect.view");
+  if (denied) return denied;
+
   try {
     const session = await getServerSession(authOptions);
     const companyId = session?.user?.company_id;

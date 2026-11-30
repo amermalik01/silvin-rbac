@@ -9,6 +9,7 @@ import {
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { guard } from "@/lib/auth/authorize";
 
 type Props = {
   params: Promise<{
@@ -17,6 +18,9 @@ type Props = {
 };
 
 export async function GET(req: NextRequest, { params }: Props) {
+  const denied = await guard("signed-in");
+  if (denied) return denied;
+
   const { id } = await params;
   const session = await getServerSession(authOptions);
 
@@ -40,6 +44,9 @@ export async function GET(req: NextRequest, { params }: Props) {
 }
 
 export async function PUT(req: NextRequest, { params }: Props) {
+  const denied = await guard("admin");
+  if (denied) return denied;
+
   const { id } = await params;
   const session = await getServerSession(authOptions);
 
@@ -66,6 +73,9 @@ export async function PUT(req: NextRequest, { params }: Props) {
 }
 
 export async function DELETE(req: NextRequest, { params }: Props) {
+  const denied = await guard("admin");
+  if (denied) return denied;
+
   const { id } = await params;
   const session = await getServerSession(authOptions);
 

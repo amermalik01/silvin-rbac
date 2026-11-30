@@ -4,8 +4,12 @@ import { NextResponse } from "next/server";
 import { pool } from "@/lib/db";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { guard } from "@/lib/auth/authorize";
 
 export async function GET() {
+  const denied = await guard("signed-in");
+  if (denied) return denied;
+
   const session = await getServerSession(authOptions);
   if (!session?.user?.company_id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -33,6 +37,9 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const denied = await guard("admin");
+  if (denied) return denied;
+
   const session = await getServerSession(authOptions);
   if (!session?.user?.company_id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

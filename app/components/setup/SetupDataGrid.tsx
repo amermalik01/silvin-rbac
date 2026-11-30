@@ -4,6 +4,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
+import { usePermissions } from "@/lib/hooks/usePermissions";
 import SetupDataGridHeader from "./SetupDataGridHeader";
 import SetupDataGridError from "./SetupDataGridError";
 import SetupDataGridForm from "./SetupDataGridForm";
@@ -40,7 +41,12 @@ export default function SetupDataGrid({
   fields,
   columns,
   defaultValues = {},
+  permissionModule,
 }: SetupConfig) {
+  const { can } = usePermissions();
+  const allowed = (action: "create" | "edit" | "delete") =>
+    !permissionModule || can(`${permissionModule}.${action}`);
+
   /* =======================================================
      Initial Form
      ======================================================= */
@@ -759,6 +765,7 @@ export default function SetupDataGrid({
           Form
           ===================================================== */}
 
+      {allowed("create") && (
       <SetupDataGridForm
         title={title}
         fields={visibleFields}
@@ -769,6 +776,7 @@ export default function SetupDataGrid({
         onSubmit={createRecord}
         onReset={resetForm}
       />
+      )}
 
       {/* =====================================================
           Table
@@ -796,6 +804,8 @@ export default function SetupDataGrid({
         onDelete={deleteRecord}
         onPreviousPage={goToPreviousPage}
         onNextPage={goToNextPage}
+        canEdit={allowed("edit")}
+        canDelete={allowed("delete")}
       />
     </div>
   );

@@ -2,12 +2,14 @@
 
 "use client";
 
+import { usePermissions } from "@/lib/hooks/usePermissions";
 import { useEffect, useState } from "react";
 
 import { Designation } from "@/types/hr/designation";
 import { Button } from "@/components/ui/button";
 
 export default function DesignationList() {
+  const { can } = usePermissions();
   const [data, setData] = useState<Designation[]>([]);
 
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -130,9 +132,11 @@ export default function DesignationList() {
           <option value="inactive">Inactive</option>
         </select>
 
-        <Button onClick={save} variant="save">
-          {editingId ? "Update" : "Create"}
-        </Button>
+        {can(editingId ? "hr_designation.edit" : "hr_designation.create") && (
+          <Button onClick={save} variant="save">
+            {editingId ? "Update" : "Create"}
+          </Button>
+        )}
       </div>
 
       {/* TABLE */}
@@ -164,16 +168,17 @@ export default function DesignationList() {
               <td className="p-2">{row.status}</td>
 
               <td className="p-2 text-center space-x-2">
-                <Button onClick={() => edit(row)} variant="edit">
-                  Edit
-                </Button>
+                {can("hr_designation.edit") && (
+                  <Button onClick={() => edit(row)} variant="edit">
+                    Edit
+                  </Button>
+                )}
 
-                <Button
-                  onClick={() => remove(row.id!)}
-                  variant="cancel"
-                >
-                  Delete
-                </Button>
+                {can("hr_designation.delete") && (
+                  <Button onClick={() => remove(row.id!)} variant="cancel">
+                    Delete
+                  </Button>
+                )}
               </td>
             </tr>
           ))}

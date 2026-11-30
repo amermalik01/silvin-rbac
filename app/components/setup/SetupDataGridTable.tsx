@@ -37,6 +37,8 @@ interface SetupDataGridTableProps {
   onEditFormChange: (name: string, value: string | number) => void;
   onPreviousPage: () => void;
   onNextPage: () => void;
+  canEdit?: boolean;
+  canDelete?: boolean;
 }
 
 function SearchableTableSelectField({
@@ -110,6 +112,8 @@ export default function SetupDataGridTable({
   onEditFormChange,
   onPreviousPage,
   onNextPage,
+  canEdit = true,
+  canDelete = true,
 }: SetupDataGridTableProps) {
   const getRowId = (row: Row): string | number | null => {
     return row.id ?? row.ID ?? row.uuid ?? null;
@@ -283,6 +287,7 @@ export default function SetupDataGridTable({
                         <div className="flex items-center justify-end gap-1">
                           {rowId !== null && (
                             <>
+                              {canEdit && (
                               <button
                                 type="button"
                                 onClick={() => onStartEdit(row)}
@@ -296,6 +301,8 @@ export default function SetupDataGridTable({
                                   height={15}
                                 />
                               </button>
+                              )}
+                              {canDelete && (
                               <button
                                 type="button"
                                 onClick={() => onDelete(rowId)}
@@ -309,6 +316,7 @@ export default function SetupDataGridTable({
                                   height={15}
                                 />
                               </button>
+                              )}
                             </>
                           )}
                         </div>

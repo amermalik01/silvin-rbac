@@ -2,8 +2,12 @@
 
 import { NextResponse } from "next/server";
 import { pool } from "@/lib/db";
+import { guard } from "@/lib/auth/authorize";
 
 export async function POST(req: Request) {
+  const denied = await guard("crm.convert");
+  if (denied) return denied;
+
   const body = await req.json();
 
   const { account_id, company_id } = body;

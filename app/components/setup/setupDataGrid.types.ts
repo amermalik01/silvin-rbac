@@ -30,4 +30,5 @@ export type SetupConfig = {
   fields: Field[];
   columns: Column[];
   defaultValues?: Record<string, string | number>;
+  permissionModule?: string;
 };

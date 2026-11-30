@@ -22,7 +22,13 @@ type Props = {
   onCopied: (permissionIds: string[], source: RbacRole) => void;
 };
 
-export default function CopyRoleDialog({ open, targetName, roles, onClose, onCopied }: Props) {
+export default function CopyRoleDialog({
+  open,
+  targetName,
+  roles,
+  onClose,
+  onCopied,
+}: Props) {
   const [copyingId, setCopyingId] = useState<string | null>(null);
 
   const copyFrom = async (source: RbacRole) => {
@@ -30,7 +36,8 @@ export default function CopyRoleDialog({ open, targetName, roles, onClose, onCop
       setCopyingId(source.id);
 
       const res = await fetch(`/api/setup/roles/${source.id}/permissions`);
-      const json: { permission_ids?: string[]; error?: string } = await res.json();
+      const json: { permission_ids?: string[]; error?: string } =
+        await res.json();
 
       if (!res.ok) throw new Error(json.error ?? "Could not copy");
 
@@ -51,8 +58,8 @@ export default function CopyRoleDialog({ open, targetName, roles, onClose, onCop
           </div>
           <DialogTitle>Copy ticks from another role</DialogTitle>
           <DialogDescription>
-            Pick a role. Its ticks will replace the ticks of {targetName}. Nothing is saved until you
-            press Save.
+            Pick a role. Its ticks will replace the ticks of {targetName}.
+            Nothing is saved until you press Save.
           </DialogDescription>
         </DialogHeader>
         <div className="max-h-[50vh] space-y-1.5 overflow-y-auto">
@@ -68,7 +75,9 @@ export default function CopyRoleDialog({ open, targetName, roles, onClose, onCop
                 <span className="block truncate text-sm font-semibold text-slate-800 dark:text-slate-200">
                   {r.name}
                 </span>
-                <span className="text-[11px] text-slate-500">{r.permission_count} ticked</span>
+                <span className="text-[11px] text-slate-500">
+                  {r.permission_count} ticked
+                </span>
               </span>
               <span className="shrink-0 text-xs font-medium text-emerald-700">
                 {copyingId === r.id ? "Copying…" : "Use this"}

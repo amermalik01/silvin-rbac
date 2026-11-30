@@ -12,15 +12,23 @@ type Props = {
   state: TickState;
   onChange: () => void;
   label: string;
+  disabled?: boolean;
 };
 
-export default function Tick({ state, onChange, label }: Props) {
+export default function Tick({
+  state,
+  onChange,
+  label,
+  disabled = false,
+}: Props) {
   return (
     <CheckboxPrimitive.Root
       checked={state}
       onCheckedChange={onChange}
       aria-label={label}
+      disabled={disabled}
       className={cn(
+        "disabled:cursor-not-allowed disabled:opacity-70",
         "inline-flex size-5 shrink-0 items-center justify-center rounded-md border transition-all duration-150 outline-none",
         "border-slate-300 bg-white hover:border-emerald-500 focus-visible:ring-2 focus-visible:ring-emerald-500/40",
         "dark:border-slate-600 dark:bg-slate-900",

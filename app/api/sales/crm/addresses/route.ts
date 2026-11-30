@@ -2,8 +2,12 @@
 
 import { NextResponse } from "next/server";
 import { pool } from "@/lib/db";
+import { guard } from "@/lib/auth/authorize";
 
 export async function POST(req: Request) {
+  const denied = await guard("crm.edit");
+  if (denied) return denied;
+
   const body = await req.json();
 
   const result = await pool.query(`

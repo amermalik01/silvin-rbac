@@ -6,6 +6,7 @@ import { ZodError } from "zod";
 
 import { authOptions } from "@/lib/auth";
 import { ProspectService } from "@/lib/services/sales/crm/prospect/prospect.service";
+import { guard } from "@/lib/auth/authorize";
 
 type RouteContext = {
   params: Promise<{ id: string }>;
@@ -16,6 +17,9 @@ async function getSession() {
 }
 
 export async function GET(_request: NextRequest, context: RouteContext) {
+  const denied = await guard("prospect.view");
+  if (denied) return denied;
+
   try {
     const session = await getSession();
     const companyId = session?.user?.company_id;
@@ -54,6 +58,9 @@ export async function GET(_request: NextRequest, context: RouteContext) {
 }
 
 export async function PUT(request: NextRequest, context: RouteContext) {
+  const denied = await guard("prospect.edit");
+  if (denied) return denied;
+
   try {
     const session = await getSession();
     const companyId = session?.user?.company_id;
@@ -99,6 +106,9 @@ export async function PUT(request: NextRequest, context: RouteContext) {
 }
 
 export async function DELETE(_request: NextRequest, context: RouteContext) {
+  const denied = await guard("prospect.delete");
+  if (denied) return denied;
+
   try {
     const session = await getSession();
     const companyId = session?.user?.company_id;

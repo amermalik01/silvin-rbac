@@ -4,12 +4,16 @@ import { NextResponse } from "next/server";
 import { pool } from "@/lib/db";
 import { getCompanyId } from "@/lib/auth/getCompanyId";
 import { currencyRateSchema } from "@/lib/validations/currency.schema";
+import { guard } from "@/lib/auth/authorize";
 
 function roundRate(value: number, decimals = 6): number {
   return Number(value.toFixed(decimals));
 }
 
 export async function GET(req: Request) {
+  const denied = await guard("signed-in");
+  if (denied) return denied;
+
   const companyId = await getCompanyId();
 
   if (!companyId) {
@@ -160,6 +164,9 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  const denied = await guard("admin");
+  if (denied) return denied;
+
   const companyId = await getCompanyId();
 
   if (!companyId) {

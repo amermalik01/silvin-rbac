@@ -57,3 +57,26 @@ export interface UserAccess {
   isAdmin: boolean;
   permissions: Map<string, PermissionScope>;
 }
+
+export interface RbacUserRole {
+  id: string;
+  name: string;
+}
+
+export interface RbacUser {
+  id: string;
+  name: string | null;
+  email: string;
+  status: string;
+  is_admin: boolean;
+  employee_id: string | null;
+  employee_name: string | null;
+  roles: RbacUserRole[];
+}
+
+export interface EmployeeOption {
+  id: string;
+  name: string;
+  employee_code: string | null;
+  user_id: string | null;
+}

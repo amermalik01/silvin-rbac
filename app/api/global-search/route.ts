@@ -5,6 +5,7 @@ import { getServerSession } from "next-auth";
 
 import { authOptions } from "@/lib/auth";
 import { GlobalSearchService } from "@/lib/services/global-search/global-search.service";
+import { guard } from "@/lib/auth/authorize";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -42,6 +43,14 @@ function getValidatedLimit(value: string | null): number | null {
 export async function GET(
   request: NextRequest,
 ): Promise<NextResponse<GlobalSearchApiResponse>> {
+  const denied = await guard("signed-in");
+  if (denied) {
+    return NextResponse.json(
+      { success: false, message: "Unauthorized" },
+      { status: denied.status },
+    );
+  }
+
   try {
     // ---------------------------------------------------------
     // 1. Authenticate user

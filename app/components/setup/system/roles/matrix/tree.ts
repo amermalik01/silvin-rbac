@@ -31,7 +31,8 @@ export function buildTree(catalog: RbacCatalog): TreeNode[] {
   });
 
   catalog.modules.forEach((m) => {
-    const parent = m.parent_module && names.has(m.parent_module) ? m.parent_module : null;
+    const parent =
+      m.parent_module && names.has(m.parent_module) ? m.parent_module : null;
     kids.set(parent, [...(kids.get(parent) ?? []), m]);
   });
 

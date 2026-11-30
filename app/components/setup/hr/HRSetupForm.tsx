@@ -6,12 +6,13 @@ import React, { useState } from "react";
 import { Icon } from "@iconify/react";
 
 import RoleManagement from "../system/roles/RoleManagement";
+import UserManagement from "../system/users/UserManagement";
 
 import DepartmentsTab from "./departments";
 import DesignationsTab from "./designations";
 import EmployeeTypeTab from "./employee_type";
 
-type TabType = "roles" | "departments" | "designations" | "employee_type" | "";
+type TabType = "roles" | "users" | "departments" | "designations" | "employee_type" | "";
 
 const tabs: {
   id: TabType;
@@ -22,6 +23,11 @@ const tabs: {
     id: "roles",
     label: "Roles",
     icon: "solar:table-linear",
+  },
+  {
+    id: "users",
+    label: "Users & Access",
+    icon: "solar:users-group-two-rounded-linear",
   },
   {
     id: "departments",
@@ -116,6 +122,8 @@ export default function HRSetupForm() {
 
       <div className="p-3 sm:p-4">
         {activeTab === "roles" && <RoleManagement />}
+
+        {activeTab === "users" && <UserManagement />}
 
         {activeTab === "departments" && <DepartmentsTab />}
 

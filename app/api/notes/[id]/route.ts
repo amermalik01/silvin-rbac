@@ -5,6 +5,7 @@ import { pool } from "@/lib/db";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import sanitizeHtml from "sanitize-html";
+import { guard } from "@/lib/auth/authorize";
 
 type Context = {
   params: Promise<{ id: string }>;
@@ -96,6 +97,9 @@ function logNotesError(operation: string, err: unknown) {
 }
 
 export async function PUT(req: NextRequest, { params }: Context) {
+  const denied = await guard("signed-in");
+  if (denied) return denied;
+
   try {
     const session = await getServerSession(authOptions);
 
@@ -168,6 +172,9 @@ export async function PUT(req: NextRequest, { params }: Context) {
 }
 
 export async function DELETE(req: NextRequest, { params }: Context) {
+  const denied = await guard("signed-in");
+  if (denied) return denied;
+
   try {
     const session = await getServerSession(authOptions);
 

@@ -3,10 +3,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { pool } from "@/lib/db";
 import { getCompanyId } from "@/lib/auth/getCompanyId";
+import { guard } from "@/lib/auth/authorize";
 
 type ParamType = string | number | boolean | null;
 
 export async function GET(req: NextRequest) {
+  const denied = await guard("signed-in");
+  if (denied) return denied;
+
   try {
     const companyId = await getCompanyId();
     if (!companyId) {
@@ -44,6 +48,9 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const denied = await guard("admin");
+  if (denied) return denied;
+
   try {
     const companyId = await getCompanyId();
     if (!companyId) {
@@ -120,6 +127,9 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PUT(req: NextRequest) {
+  const denied = await guard("admin");
+  if (denied) return denied;
+
   try {
     const companyId = await getCompanyId();
     if (!companyId) {
@@ -209,6 +219,9 @@ export async function PUT(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
+  const denied = await guard("admin");
+  if (denied) return denied;
+
   try {
     const companyId = await getCompanyId();
     if (!companyId) {

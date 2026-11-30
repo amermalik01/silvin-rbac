@@ -7,7 +7,10 @@ import type { RbacCatalog, RbacPermission } from "@/types/rbac";
 
 import { tickState } from "./tree";
 
-export function usePermissionSelection(catalog: RbacCatalog, initial: string[]) {
+export function usePermissionSelection(
+  catalog: RbacCatalog,
+  initial: string[],
+) {
   const [selected, setSelected] = useState<Set<string>>(() => new Set(initial));
 
   const byId = useMemo(
@@ -17,7 +20,9 @@ export function usePermissionSelection(catalog: RbacCatalog, initial: string[]) 
 
   const byModule = useMemo(() => {
     const map = new Map<string, RbacPermission[]>();
-    catalog.permissions.forEach((p) => map.set(p.module, [...(map.get(p.module) ?? []), p]));
+    catalog.permissions.forEach((p) =>
+      map.set(p.module, [...(map.get(p.module) ?? []), p]),
+    );
     return map;
   }, [catalog]);
 
@@ -43,7 +48,9 @@ export function usePermissionSelection(catalog: RbacCatalog, initial: string[]) 
           next.add(id);
           const perm = byId.get(id);
           if (perm && perm.action !== "view") {
-            const view = byModule.get(perm.module)?.find((p) => p.action === "view");
+            const view = byModule
+              .get(perm.module)
+              ?.find((p) => p.action === "view");
             if (view) next.add(view.id);
           }
         });

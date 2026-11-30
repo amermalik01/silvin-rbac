@@ -8,10 +8,14 @@ import {
   offerErrorResponse,
   unauthorized,
 } from "../../_shared";
+import { guard } from "@/lib/auth/authorize";
 
 type Context = { params: Promise<{ id: string; offerId: string }> };
 
 export async function PATCH(request: NextRequest, { params }: Context) {
+  const denied = await guard("prospect_offer.edit");
+  if (denied) return denied;
+
   try {
     const session = await getOfferSession();
     if (!session) return unauthorized();

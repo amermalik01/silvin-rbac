@@ -5,6 +5,7 @@
 import { ReactNode, useState } from "react";
 import CompanySidebar from "@/app/components/layout/sidebar/CompanySidebar";
 import CompanyHeader from "./header/CompanyHeader";
+import RouteGuard from "./RouteGuard";
 
 interface CompanyShellProps {
   children: ReactNode;
@@ -58,7 +59,7 @@ export default function CompanyShell({ children }: CompanyShellProps) {
           "
         >
           <div className="w-full max-w-[1600px] mx-auto px-4 py-2">
-            {children}
+            <RouteGuard>{children}</RouteGuard>
           </div>
         </main>
       </div>

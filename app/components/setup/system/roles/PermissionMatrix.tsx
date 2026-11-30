@@ -6,6 +6,7 @@ import { Icon } from "@iconify/react";
 import { toast } from "sonner";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { usePermissions } from "@/lib/hooks/usePermissions";
 import { PERMISSION_ACTIONS, type RbacCatalog, type RbacRole } from "@/types/rbac";
 
 import { isNodeVisible } from "./matrix/buildRows";
@@ -41,6 +42,8 @@ export default function PermissionMatrix({
   onEdit,
   onDelete,
 }: Props) {
+  const { can } = usePermissions();
+  const canEdit = can("hr_roles.edit");
   const tree = useMemo(() => buildTree(catalog), [catalog]);
   const allIds = useMemo(() => catalog.permissions.map((p) => p.id), [catalog]);
   const { selected, dirty, toggle, replace, reset } = usePermissionSelection(
@@ -122,6 +125,8 @@ export default function PermissionMatrix({
         <MatrixHeader
           role={role}
           canCopy={otherRoles.length > 0}
+          canEdit={canEdit}
+          canDelete={can("hr_roles.delete")}
           dirty={dirty}
           saving={saving}
           onEdit={onEdit}
@@ -130,7 +135,7 @@ export default function PermissionMatrix({
           onSave={save}
         />
 
-        <FullAccessBar allIds={allIds} selected={selected} onToggle={toggle} />
+        <FullAccessBar allIds={allIds} selected={selected} onToggle={toggle} readOnly={!canEdit} />
 
         <ModuleTabs
           tree={tree}
@@ -161,6 +166,7 @@ export default function PermissionMatrix({
           filter={filter}
           selected={selected}
           onToggle={toggle}
+          readOnly={!canEdit}
         />
 
         <div className="flex items-center gap-2 border-t border-slate-100 bg-slate-50/60 px-5 py-3 text-[13px] text-slate-600 dark:border-slate-800 dark:bg-slate-950/30 dark:text-slate-300">

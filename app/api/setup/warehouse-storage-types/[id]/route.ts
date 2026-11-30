@@ -4,12 +4,16 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { pool } from "@/lib/db";
+import { guard } from "@/lib/auth/authorize";
 
 // UPDATE
 export async function PUT(
   req: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const denied = await guard("admin");
+  if (denied) return denied;
+
   try {
     const { id } = await params;
     const session = await getServerSession(authOptions);
@@ -50,6 +54,9 @@ export async function DELETE(
   _: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const denied = await guard("admin");
+  if (denied) return denied;
+
   try {
     const { id } = await params;
     const session = await getServerSession(authOptions);

@@ -2,8 +2,12 @@
 
 import { NextResponse } from "next/server";
 import { pool } from "@/lib/db";
+import { guard } from "@/lib/auth/authorize";
 
 export async function GET(req: Request) {
+  const denied = await guard("crm.view");
+  if (denied) return denied;
+
 
   const { searchParams } = new URL(req.url);
 
@@ -25,6 +29,9 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  const denied = await guard("crm.edit");
+  if (denied) return denied;
+
 
   const body = await req.json();
 

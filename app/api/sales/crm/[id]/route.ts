@@ -2,11 +2,15 @@
 
 import { NextResponse } from "next/server";
 import { pool } from "@/lib/db";
+import { guard } from "@/lib/auth/authorize";
 
 export async function GET(
   req: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const denied = await guard("crm.view");
+  if (denied) return denied;
+
   const { id } = await params;
 
   const account = await pool.query(`SELECT * FROM parties WHERE id=$1`, [id]);
@@ -32,6 +36,9 @@ export async function PUT(
   req: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const denied = await guard("crm.edit");
+  if (denied) return denied;
+
   const { id } = await params;
 
   const body = await req.json();

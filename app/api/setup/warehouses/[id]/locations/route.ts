@@ -8,11 +8,15 @@ import {
   getWarehouseLocations,
   createWarehouseLocation,
 } from "@/lib/services/warehouse.service";
+import { guard } from "@/lib/auth/authorize";
 
 export async function GET(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const denied = await guard("signed-in");
+  if (denied) return denied;
+
   return apiHandler(async () => {
     const { id } = await params;
     const locations = await getWarehouseLocations(id);
@@ -24,6 +28,9 @@ export async function POST(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const denied = await guard("admin");
+  if (denied) return denied;
+
   return apiHandler(async () => {
     const companyId = await getCompanyId();
 

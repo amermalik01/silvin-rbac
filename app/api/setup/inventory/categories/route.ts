@@ -5,8 +5,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { getList, createRecord } from "@/lib/services/master-data";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { guard } from "@/lib/auth/authorize";
 
 export async function GET(req: NextRequest) {
+  const denied = await guard("signed-in");
+  if (denied) return denied;
+
   const session = await getServerSession(authOptions);
 
   if (!session) {
@@ -34,6 +38,9 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const denied = await guard("admin");
+  if (denied) return denied;
+
   const body = await req.json();
   const session = await getServerSession(authOptions);
 

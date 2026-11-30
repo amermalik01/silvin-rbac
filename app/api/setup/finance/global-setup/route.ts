@@ -3,8 +3,12 @@
 import { NextResponse } from "next/server";
 import { pool } from "@/lib/db";
 import { getCompanyId } from "@/lib/auth/getCompanyId";
+import { guard } from "@/lib/auth/authorize";
 
 export async function GET() {
+  const denied = await guard("signed-in");
+  if (denied) return denied;
+
   const companyId = await getCompanyId();
   if (!companyId)
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -25,6 +29,9 @@ export async function GET() {
 }
 
 export async function PUT(req: Request) {
+  const denied = await guard("admin");
+  if (denied) return denied;
+
   const companyId = await getCompanyId();
   if (!companyId)
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

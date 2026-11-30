@@ -17,7 +17,7 @@ import FullLogo from "../shared/logo/FullLogo";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 
-import { getCompanySidebarItems } from "../sidebar/company_sidebaritems";
+import { useAllowedMenu } from "../sidebar/useAllowedMenu";
 import Search from "./Search";
 
 // interface CompanyHeaderProps {
@@ -178,7 +178,7 @@ const CompanyHeader = () => {
 
   const slug = session?.user?.company_slug;
 
-  const allSections = slug ? getCompanySidebarItems(slug) : [];
+  const allSections = useAllowedMenu(slug);
 
   const managementSection = allSections.find(
     (section) => section.heading === "Management",

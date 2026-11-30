@@ -46,7 +46,10 @@ export default function ModuleTabs({
                   : "border-slate-200 bg-white text-slate-600 hover:border-emerald-300 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300",
               )}
             >
-              <Icon icon={MODULE_ICONS[root.name] ?? "solar:folder-linear"} width={17} />
+              <Icon
+                icon={MODULE_ICONS[root.name] ?? "solar:folder-linear"}
+                width={17}
+              />
               {root.label}
               <span
                 className={cn(

@@ -8,8 +8,12 @@ import {
   createWarehouse,
   getAllWarehouses,
 } from "@/lib/services/warehouse.service";
+import { guard } from "@/lib/auth/authorize";
 
 export async function GET() {
+  const denied = await guard("signed-in");
+  if (denied) return denied;
+
   return apiHandler(async () => {
     const companyId = await getCompanyId();
 
@@ -26,6 +30,9 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const denied = await guard("admin");
+  if (denied) return denied;
+
   return apiHandler(async () => {
     const companyId = await getCompanyId();
 

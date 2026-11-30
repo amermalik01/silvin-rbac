@@ -8,6 +8,7 @@ import { getCompanyId } from "@/lib/auth/getCompanyId";
 import { ColumnConfig } from "@/types/table";
 
 import { getDefaultTableConfig } from "@/lib/constants/table-configs";
+import { guard } from "@/lib/auth/authorize";
 
 /* -------------------------------------------------------------------------- */
 /* Dynamic Option Injection                                                   */
@@ -128,6 +129,9 @@ async function injectDynamicOptions(
 /* -------------------------------------------------------------------------- */
 
 export async function GET(request: NextRequest) {
+  const denied = await guard("signed-in");
+  if (denied) return denied;
+
   const { searchParams } = new URL(request.url);
 
   const moduleKey = searchParams.get("moduleKey") || "purchase_orders";
@@ -200,6 +204,9 @@ export async function GET(request: NextRequest) {
 /* -------------------------------------------------------------------------- */
 
 export async function POST(request: NextRequest) {
+  const denied = await guard("signed-in");
+  if (denied) return denied;
+
   try {
     const body = await request.json();
 

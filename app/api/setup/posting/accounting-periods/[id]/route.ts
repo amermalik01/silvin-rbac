@@ -4,11 +4,15 @@ import { pool } from "@/lib/db";
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { guard } from "@/lib/auth/authorize";
 
 export async function PUT(
   req: Request,
   context: { params: Promise<{ id: string }> },
 ) {
+  const denied = await guard("admin");
+  if (denied) return denied;
+
   try {
     const session = await getServerSession(authOptions);
     if (!session?.user?.company_id)

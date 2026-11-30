@@ -2,11 +2,15 @@
 
 import { pool } from "@/lib/db";
 import { NextResponse } from "next/server";
+import { guard } from "@/lib/auth/authorize";
 
 export async function PUT(
   req: Request,
   context: { params: Promise<{ id: string }> },
 ) {
+  const denied = await guard("admin");
+  if (denied) return denied;
+
   try {
     const { id } = await context.params;
     const b = await req.json();
@@ -46,6 +50,9 @@ export async function DELETE(
   req: Request,
   context: { params: Promise<{ id: string }> },
 ) {
+  const denied = await guard("admin");
+  if (denied) return denied;
+
   try {
     const { id } = await context.params;
     await pool.query(`DELETE FROM purchase_posting_groups WHERE id = $1`, [id]);

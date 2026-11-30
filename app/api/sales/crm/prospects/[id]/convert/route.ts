@@ -7,12 +7,16 @@ import { ZodError } from "zod";
 import { authOptions } from "@/lib/auth";
 import { ProspectService } from "@/lib/services/sales/crm/prospect/prospect.service";
 import { ProspectConversionSchema } from "@/lib/validations/prospect.schema";
+import { guard } from "@/lib/auth/authorize";
 
 type RouteContext = {
   params: Promise<{ id: string }>;
 };
 
 export async function POST(request: NextRequest, context: RouteContext) {
+  const denied = await guard("prospect.convert");
+  if (denied) return denied;
+
   try {
     const session = await getServerSession(authOptions);
     const companyId = session?.user?.company_id;

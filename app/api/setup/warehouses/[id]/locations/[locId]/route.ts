@@ -7,11 +7,15 @@ import {
   updateWarehouseLocation,
   deleteWarehouseLocation,
 } from "@/lib/services/warehouse.service";
+import { guard } from "@/lib/auth/authorize";
 
 export async function PUT(
   req: Request,
   { params }: { params: Promise<{ id: string; locId: string }> }
 ) {
+  const denied = await guard("admin");
+  if (denied) return denied;
+
   return apiHandler(async () => {
     const { id: warehouseId, locId } = await params;
     const body = await req.json();
@@ -26,6 +30,9 @@ export async function DELETE(
   req: Request,
   { params }: { params: Promise<{ id: string; locId: string }> }
 ) {
+  const denied = await guard("admin");
+  if (denied) return denied;
+
   return apiHandler(async () => {
     const { id: warehouseId, locId } = await params;
     await deleteWarehouseLocation(locId, warehouseId);

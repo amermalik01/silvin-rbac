@@ -5,6 +5,7 @@ import { pool } from "@/lib/db";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import sanitizeHtml from "sanitize-html";
+import { guard } from "@/lib/auth/authorize";
 
 
 function logNotesError(operation: string, err: unknown) {
@@ -90,6 +91,9 @@ function validateNote(subject: unknown, description: unknown) {
 }
 
 export async function GET(req: NextRequest) {
+  const denied = await guard("signed-in");
+  if (denied) return denied;
+
   try {
     const session = await getServerSession(authOptions);
 
@@ -140,6 +144,9 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const denied = await guard("signed-in");
+  if (denied) return denied;
+
   try {
     const session = await getServerSession(authOptions);
 

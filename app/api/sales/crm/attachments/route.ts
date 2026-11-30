@@ -1,8 +1,12 @@
 // app/api/sales/crm/attachments/route.ts
 import { NextResponse } from "next/server";
 import { pool } from "@/lib/db";
+import { guard } from "@/lib/auth/authorize";
 
 export async function GET(req: Request) {
+  const denied = await guard("crm.view");
+  if (denied) return denied;
+
 
   const { searchParams } = new URL(req.url);
 

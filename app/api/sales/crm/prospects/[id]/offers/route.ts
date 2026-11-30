@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { ProspectOfferService } from "@/lib/services/sales/crm/prospect/prospect-offer.service";
 import { getOfferSession, offerErrorResponse, unauthorized } from "./_shared";
+import { guard } from "@/lib/auth/authorize";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +12,9 @@ type Context = { params: Promise<{ id: string }> };
 
 /** List all offers (with lines) plus defaults for a new offer. */
 export async function GET(_request: NextRequest, { params }: Context) {
+  const denied = await guard("prospect_offer.view");
+  if (denied) return denied;
+
   try {
     const session = await getOfferSession();
     if (!session) return unauthorized();
@@ -29,6 +33,9 @@ export async function GET(_request: NextRequest, { params }: Context) {
 
 /** Create a new offer. */
 export async function POST(request: NextRequest, { params }: Context) {
+  const denied = await guard("prospect_offer.create");
+  if (denied) return denied;
+
   try {
     const session = await getOfferSession();
     if (!session) return unauthorized();

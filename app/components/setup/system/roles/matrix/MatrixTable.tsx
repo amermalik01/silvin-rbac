@@ -4,7 +4,11 @@
 import { Fragment } from "react";
 import { Icon } from "@iconify/react";
 
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import type { PermissionAction } from "@/types/rbac";
 
 import { buildRows, type RowFilter } from "./buildRows";
@@ -26,6 +30,7 @@ type Props = {
   filter: RowFilter;
   selected: Set<string>;
   onToggle: (ids: string[]) => void;
+  readOnly: boolean;
 };
 
 export default function MatrixTable({
@@ -36,9 +41,13 @@ export default function MatrixTable({
   filter,
   selected,
   onToggle,
+  readOnly,
 }: Props) {
-  const ctx: RowContext = { columns, selected, onToggle };
-  const built = sections.map((s) => ({ section: s, rows: buildRows(s.node, ctx, filter) }));
+  const ctx: RowContext = { columns, selected, onToggle, readOnly };
+  const built = sections.map((s) => ({
+    section: s,
+    rows: buildRows(s.node, ctx, filter),
+  }));
   const hasRows = built.some((b) => b.rows.length > 0);
 
   return (
@@ -48,7 +57,10 @@ export default function MatrixTable({
           <col />
           <col className="w-[84px]" />
           {columns.map((a) => (
-            <col key={a} className={columns.length > 2 ? "w-[64px]" : "w-[96px]"} />
+            <col
+              key={a}
+              className={columns.length > 2 ? "w-[64px]" : "w-[96px]"}
+            />
           ))}
         </colgroup>
         <thead>
@@ -76,12 +88,22 @@ export default function MatrixTable({
         </thead>
         <tbody>
           {outer && hasRows && (
-            <HeadingRow ctx={ctx} node={outer.node} title={outer.title} icon={outer.icon} />
+            <HeadingRow
+              ctx={ctx}
+              node={outer.node}
+              title={outer.title}
+              icon={outer.icon}
+            />
           )}
           {built.map(({ section, rows }) =>
             rows.length ? (
               <Fragment key={section.node.name}>
-                <HeadingRow ctx={ctx} node={section.node} title={section.title} icon={section.icon} />
+                <HeadingRow
+                  ctx={ctx}
+                  node={section.node}
+                  title={section.title}
+                  icon={section.icon}
+                />
                 {rows}
               </Fragment>
             ) : null,
@@ -91,12 +113,20 @@ export default function MatrixTable({
 
       {!hasRows && (
         <div className="flex flex-col items-center gap-2 px-6 py-14 text-center">
-          <Icon icon="solar:magnifer-zoom-out-linear" width={32} className="text-slate-300" />
+          <Icon
+            icon="solar:magnifer-zoom-out-linear"
+            width={32}
+            className="text-slate-300"
+          />
           <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
-            {filter.onlyTicked && !filter.query ? "Nothing ticked here yet" : "Nothing matches"}
+            {filter.onlyTicked && !filter.query
+              ? "Nothing ticked here yet"
+              : "Nothing matches"}
           </p>
           <p className="text-xs text-slate-400">
-            {filter.onlyTicked ? "Untick \"Show only ticked\" to see everything." : "Try another word."}
+            {filter.onlyTicked
+              ? 'Untick "Show only ticked" to see everything.'
+              : "Try another word."}
           </p>
         </div>
       )}

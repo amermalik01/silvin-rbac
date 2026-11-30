@@ -13,6 +13,7 @@ export default function DesignationsTab() {
     <SetupDataGrid
       title="Employee Type"
       api="/api/hr/designations"
+      permissionModule="hr_designation"
       fields={[
         { name: "name", label: "Name", required: true },
       ]}

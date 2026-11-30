@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import Can from "@/app/components/shared/Can";
 import type {
   Employee,
   EmployeeAddress,
@@ -356,13 +357,15 @@ export default function EmployeeRecord({
           <div className="flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
             {!isEditing ? (
               <>
-                <Button
-                  type="button"
-                  variant="edit"
-                  onClick={() => setIsEditing(true)}
-                >
-                  Edit
-                </Button>
+                <Can permission="employees.edit">
+                  <Button
+                    type="button"
+                    variant="edit"
+                    onClick={() => setIsEditing(true)}
+                  >
+                    Edit
+                  </Button>
+                </Can>
 
                 <Button
                   type="button"

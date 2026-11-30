@@ -16,7 +16,8 @@ export function isNodeVisible(
   selected: Set<string>,
   parentMatched: boolean,
 ): boolean {
-  if (filter.onlyTicked && !node.allIds.some((id) => selected.has(id))) return false;
+  if (filter.onlyTicked && !node.allIds.some((id) => selected.has(id)))
+    return false;
   if (!filter.query || parentMatched) return true;
   if (node.label.toLowerCase().includes(filter.query)) return true;
   return node.children.some((c) => isNodeVisible(c, filter, selected, false));
@@ -30,7 +31,9 @@ export function buildRows(
   parentMatched = false,
 ): ReactNode[] {
   const searching = filter.query.length > 0;
-  const matched = parentMatched || (searching && node.label.toLowerCase().includes(filter.query));
+  const matched =
+    parentMatched ||
+    (searching && node.label.toLowerCase().includes(filter.query));
   const rows: ReactNode[] = [];
 
   if (
@@ -54,12 +57,25 @@ export function buildRows(
 
     if (!child.children.length) {
       rows.push(
-        <LeafRow key={`${child.name}-leaf`} ctx={ctx} node={child} label={child.label} indent={indent} />,
+        <LeafRow
+          key={`${child.name}-leaf`}
+          ctx={ctx}
+          node={child}
+          label={child.label}
+          indent={indent}
+        />,
       );
       return;
     }
 
-    rows.push(<GroupRow key={`${child.name}-group`} ctx={ctx} node={child} indent={indent} />);
+    rows.push(
+      <GroupRow
+        key={`${child.name}-group`}
+        ctx={ctx}
+        node={child}
+        indent={indent}
+      />,
+    );
     rows.push(...buildRows(child, ctx, filter, indent + 1, matched));
   });
 

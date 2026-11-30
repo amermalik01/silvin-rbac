@@ -4,12 +4,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { ProspectService } from "@/lib/services/sales/crm/prospect/prospect.service";
+import { guard } from "@/lib/auth/authorize";
 
 type Context = {
   params: Promise<{ id: string }>;
 };
 
 export async function GET(_req: NextRequest, { params }: Context) {
+  const denied = await guard("prospect.view");
+  if (denied) return denied;
+
   try {
     const session = await getServerSession(authOptions);
 
@@ -44,6 +48,9 @@ export async function GET(_req: NextRequest, { params }: Context) {
 }
 
 export async function POST(req: NextRequest, { params }: Context) {
+  const denied = await guard("prospect.edit");
+  if (denied) return denied;
+
   try {
     const session = await getServerSession(authOptions);
 

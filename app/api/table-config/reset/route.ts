@@ -3,8 +3,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { pool } from "@/lib/db";
 import { getDefaultTableConfig } from "@/lib/constants/table-configs";
+import { guard } from "@/lib/auth/authorize";
 
 export async function POST(req: NextRequest) {
+  const denied = await guard("signed-in");
+  if (denied) return denied;
+
   const { searchParams } = new URL(req.url);
   const moduleKey = searchParams.get("moduleKey") || "";
   const userId = "DEFAULT_USER";

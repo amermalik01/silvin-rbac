@@ -6,6 +6,7 @@ import { LeaveRequest } from "@/types/hr/leave";
 import { DatePicker } from "@/components/ui/date-picker";
 import { format, parseISO, startOfDay } from "date-fns";
 import { Button } from "@/components/ui/button";
+import { usePermissions } from "@/lib/hooks/usePermissions";
 
 type EmployeeOption = {
   id: string;
@@ -18,6 +19,7 @@ type LeaveTypeOption = {
 };
 
 export default function LeaveList() {
+  const { can } = usePermissions();
   const [data, setData] = useState<LeaveRequest[]>([]);
   const [employees, setEmployees] = useState<EmployeeOption[]>([]);
   const [leaveTypes, setLeaveTypes] = useState<LeaveTypeOption[]>([]);
@@ -195,9 +197,13 @@ export default function LeaveList() {
         >
           <option value="pending">Pending</option>
 
-          <option value="approved">Approved</option>
+          <option value="approved" disabled={!can("hr_leave.approve")}>
+            Approved
+          </option>
 
-          <option value="rejected">Rejected</option>
+          <option value="rejected" disabled={!can("hr_leave.approve")}>
+            Rejected
+          </option>
         </select>
 
         {/* <input
@@ -247,12 +253,11 @@ export default function LeaveList() {
           className="border p-2 rounded"
         />
 
-        <Button
-          onClick={save}
-          variant="save"
-        >
-          {editingId ? "Update" : "Create"}
-        </Button>
+        {can(editingId ? "hr_leave.edit" : "hr_leave.create") && (
+          <Button onClick={save} variant="save">
+            {editingId ? "Update" : "Create"}
+          </Button>
+        )}
       </div>
 
       <table className="w-full border table-fixed text-xs">
@@ -281,16 +286,17 @@ export default function LeaveList() {
               <td className="p-2">{row.status}</td>
 
               <td className="p-2 text-center space-x-2">
-                <Button onClick={() => edit(row)} variant="edit">
-                  Edit
-                </Button>
+                {can("hr_leave.edit") && (
+                  <Button onClick={() => edit(row)} variant="edit">
+                    Edit
+                  </Button>
+                )}
 
-                <Button
-                  onClick={() => remove(row.id!)}
-                  variant="cancel"
-                >
-                  Delete
-                </Button>
+                {can("hr_leave.delete") && (
+                  <Button onClick={() => remove(row.id!)} variant="cancel">
+                    Delete
+                  </Button>
+                )}
               </td>
             </tr>
           ))}

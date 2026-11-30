@@ -2,6 +2,7 @@
 
 "use client";
 
+import Can from "@/app/components/shared/Can";
 import React from "react";
 import Link from "next/link";
 import { Employee } from "@/types/hr/employee";
@@ -98,12 +99,14 @@ export function getEmployeeCellRenderers(slug: string) {
     actions: (row: Employee) => (
       <div className="flex items-center gap-1.5">
 
-        <Link
-          href={`/${slug}/hr/employees/${row.id}/edit`}
-          className="rounded border border-slate-300 dark:border-slate-700 px-2 py-1 text-[11px]  hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-        >
-          Edit
-        </Link>
+        <Can permission="employees.edit">
+          <Link
+            href={`/${slug}/hr/employees/${row.id}/edit`}
+            className="rounded border border-slate-300 dark:border-slate-700 px-2 py-1 text-[11px]  hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+          >
+            Edit
+          </Link>
+        </Can>
         {/* <Button
           asChild
           variant="ghost"

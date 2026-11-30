@@ -13,6 +13,7 @@ export type RowContext = {
   columns: PermissionAction[];
   selected: Set<string>;
   onToggle: (ids: string[]) => void;
+  readOnly: boolean;
 };
 
 type CellsProps = RowContext & {
@@ -21,7 +22,15 @@ type CellsProps = RowContext & {
   label: string;
 };
 
-function Cells({ columns, selected, onToggle, idsFor, everythingIds, label }: CellsProps) {
+function Cells({
+  columns,
+  selected,
+  onToggle,
+  readOnly,
+  idsFor,
+  everythingIds,
+  label,
+}: CellsProps) {
   return (
     <>
       <td className="px-1 py-2 text-center">
@@ -30,6 +39,7 @@ function Cells({ columns, selected, onToggle, idsFor, everythingIds, label }: Ce
             state={tickState(everythingIds, selected)}
             onChange={() => onToggle(everythingIds)}
             label={`Everything – ${label}`}
+            disabled={readOnly}
           />
         </div>
       </td>
@@ -44,10 +54,13 @@ function Cells({ columns, selected, onToggle, idsFor, everythingIds, label }: Ce
                   state={tickState(ids, selected)}
                   onChange={() => onToggle(ids)}
                   label={`${ACTION_META[action].label} – ${label}`}
+                  disabled={readOnly}
                 />
               </div>
             ) : (
-              <span className="select-none text-slate-200 dark:text-slate-700">–</span>
+              <span className="select-none text-slate-200 dark:text-slate-700">
+                –
+              </span>
             )}
           </td>
         );
@@ -87,12 +100,24 @@ export function HeadingRow({
   );
 }
 
-export function GroupRow({ ctx, node, indent }: { ctx: RowContext; node: TreeNode; indent: number }) {
+export function GroupRow({
+  ctx,
+  node,
+  indent,
+}: {
+  ctx: RowContext;
+  node: TreeNode;
+  indent: number;
+}) {
   return (
     <tr className="bg-slate-50/80 dark:bg-slate-800/40">
       <td className="py-2 pr-2" style={{ paddingLeft: 16 + indent * 20 }}>
         <span className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wide text-slate-500">
-          <Icon icon="solar:folder-with-files-linear" width={15} className="text-emerald-600" />
+          <Icon
+            icon="solar:folder-with-files-linear"
+            width={15}
+            className="text-emerald-600"
+          />
           {node.label}
         </span>
       </td>
@@ -120,7 +145,10 @@ export function LeafRow({
   return (
     <tr className="border-b border-slate-100 transition-colors last:border-0 hover:bg-emerald-50/40 dark:border-slate-800 dark:hover:bg-emerald-950/20">
       <td className="py-2 pr-2" style={{ paddingLeft: 16 + indent * 20 }}>
-        <span className="block truncate text-[13px] text-slate-700 dark:text-slate-300" title={label}>
+        <span
+          className="block truncate text-[13px] text-slate-700 dark:text-slate-300"
+          title={label}
+        >
           {label}
         </span>
       </td>
