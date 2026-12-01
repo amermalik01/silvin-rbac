@@ -1,6 +1,7 @@
 // lib/services/auth/role.service.ts
 
 import { pool, runQuery } from "@/lib/db";
+import { PermissionCacheService } from "@/lib/services/auth/permission-cache.service";
 import type { RoleInput } from "@/lib/validations/role.schema";
 import type { RbacRole } from "@/types/rbac";
 
@@ -199,6 +200,7 @@ export class RoleService {
       );
 
       await client.query("COMMIT");
+      await PermissionCacheService.invalidateCompany(companyId);
 
       return true;
     } catch (err) {
@@ -228,5 +230,7 @@ export class RoleService {
       `,
       [companyId, userId, roleId],
     );
+
+    await PermissionCacheService.invalidateCompany(companyId);
   }
 }

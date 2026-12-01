@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import type { PoolClient } from "pg";
 
 import { pool, runQuery } from "@/lib/db";
+import { PermissionCacheService } from "@/lib/services/auth/permission-cache.service";
 import type { CreateUserInput, UpdateUserInput } from "@/lib/validations/user.schema";
 import type { EmployeeOption, RbacUser } from "@/types/rbac";
 
@@ -191,7 +192,7 @@ export class UserService {
     userId: string,
     input: UpdateUserInput,
   ): Promise<UserWriteResult> {
-    return withTransaction(async (client) => {
+    const result = await withTransaction<UserWriteResult>(async (client) => {
       const current = await client.query<{ status: string }>(
         `
         SELECT status
@@ -238,5 +239,9 @@ export class UserService {
 
       return { ok: true, id: userId };
     });
+
+    if (result.ok) await PermissionCacheService.invalidateCompany(companyId);
+
+    return result;
   }
 }

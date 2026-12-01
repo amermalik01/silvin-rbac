@@ -1,6 +1,7 @@
 // lib/services/auth/permission.service.ts
 
 import { runQuery } from "@/lib/db";
+import { PermissionCacheService } from "@/lib/services/auth/permission-cache.service";
 import type {
   PermissionScope,
   RbacCatalog,
@@ -40,6 +41,23 @@ export class PermissionService {
    * USER ACCESS
    */
   static async getUserAccess(
+    userId: string,
+    companyId: string,
+  ): Promise<UserAccess | null> {
+    const cached = await PermissionCacheService.get(userId, companyId);
+
+    if (cached.hit) return cached.access;
+
+    const access = await this.loadUserAccess(userId, companyId);
+
+    if (cached.version !== null) {
+      await PermissionCacheService.set(userId, companyId, cached.version, access);
+    }
+
+    return access;
+  }
+
+  private static async loadUserAccess(
     userId: string,
     companyId: string,
   ): Promise<UserAccess | null> {
