@@ -2,7 +2,6 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { usePermissions } from "@/lib/hooks/usePermissions";
 import { useEffect, useState } from "react";
 
 type Department = {
@@ -15,7 +14,6 @@ type Department = {
 };
 
 export default function DepartmentList() {
-  const { can } = usePermissions();
   const [data, setData] = useState<Department[]>([]);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -88,11 +86,9 @@ export default function DepartmentList() {
           className="border p-2 rounded"
         />
 
-        {can("hr_department.create") && (
-          <Button onClick={save} variant="save">
-            Save
-          </Button>
-        )}
+        <Button onClick={save} variant="save">
+          Save
+        </Button>
       </div>
 
       <table className="w-full border table-fixed text-xs">
@@ -112,11 +108,12 @@ export default function DepartmentList() {
               <td className="p-2">{row.name}</td>
               <td className="p-2">{row.description}</td>
               <td className="p-2 text-center">
-                {can("hr_department.delete") && (
-                  <Button onClick={() => remove(row.id!)} variant="cancel">
-                    Delete
-                  </Button>
-                )}
+                <Button
+                  onClick={() => remove(row.id!)}
+                  variant="cancel"
+                >
+                  Delete
+                </Button>
               </td>
             </tr>
           ))}

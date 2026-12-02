@@ -4,7 +4,6 @@
 
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import Can from "@/app/components/shared/Can";
 import { ColumnConfig, FetchParams, FetchResponse } from "@/types/table";
 import { DataTable } from "@/app/components/DataTable/DataTable";
 import { getEmployeeCellRenderers } from "./EmployeeCellRenderers";
@@ -69,15 +68,13 @@ export default function EmployeeList({ slug }: Props) {
           </p>
         </div>
 
-        <Can permission="employees.create">
-          <Button
-            asChild
-            size="sm"
-            className="bg-emerald-700 hover:bg-emerald-800 text-white font-semibold shadow-sm gap-1.5"
-          >
-            <Link href={`/${slug}/hr/employees/new`}>+ Create</Link>
-          </Button>
-        </Can>
+        <Button
+          asChild
+          size="sm"
+          className="bg-emerald-700 hover:bg-emerald-800 text-white font-semibold shadow-sm gap-1.5"
+        >
+          <Link href={`/${slug}/hr/employees/new`}>+ Create</Link>
+        </Button>
       </div>
 
       {/* Main Data Table */}
