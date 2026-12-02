@@ -156,15 +156,15 @@ export default function ProspectNotesList({
             {loading ? "Refreshing..." : "Refresh"}
           </button>
 
-          {/* {!readonly && notes.length > 0 && ( */}
-          <button
-            type="button"
-            onClick={handleAdd}
-            className="rounded-md bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-900"
-          >
-            Add Note
-          </button>
-          {/* )} */}
+          {!readonly && (
+            <button
+              type="button"
+              onClick={handleAdd}
+              className="rounded-md bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-900"
+            >
+              Add Note
+            </button>
+          )}
         </div>
 
         {/* Error */}

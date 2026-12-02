@@ -17,6 +17,7 @@ import type { ProspectStatus } from "@/lib/validations/prospect.schema";
 
 import { renderProspectCell } from "./prospectCellRenderers";
 import Breadcrumbs from "@/app/components/layout/shared/breadcrumb/BreadcrumbComp";
+import Can from "@/app/components/shared/Can";
 
 import ProspectKpiCards from "./dashboard/ProspectKpiCards";
 import ProspectPipelineCard from "./dashboard/ProspectPipelineCard";
@@ -419,14 +420,16 @@ export default function ProspectListView({ slug }: Props) {
 
           <DateRangePicker value={dateRange} onChange={setDateRange} />
 
-          <button
-            type="button"
-            onClick={() => router.push(`/${slug}/${BASE_PATH}/new`)}
-            className="flex h-10 items-center gap-1.5 rounded-lg bg-emerald-800 px-4 text-sm font-semibold text-white shadow-sm hover:bg-emerald-900"
-          >
-            <Icon icon="tabler:plus" className="text-base" />
-            Add Prospect
-          </button>
+          <Can permission="prospect.create">
+            <button
+              type="button"
+              onClick={() => router.push(`/${slug}/${BASE_PATH}/new`)}
+              className="flex h-10 items-center gap-1.5 rounded-lg bg-emerald-800 px-4 text-sm font-semibold text-white shadow-sm hover:bg-emerald-900"
+            >
+              <Icon icon="tabler:plus" className="text-base" />
+              Add Prospect
+            </button>
+          </Can>
         </div>
       </div>
 

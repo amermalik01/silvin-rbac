@@ -17,6 +17,7 @@ import type {
   ProspectOfferStatus,
 } from "@/types/prospect";
 import type { ProspectOffersState } from "../hooks/useProspectOffers";
+import { usePermissions } from "@/lib/hooks/usePermissions";
 import { DatePicker } from "@/components/ui/date-picker";
 
 type Props = {
@@ -350,6 +351,14 @@ export default function ProspectPricingTab({
     !offer ||
     (EDITABLE_STATUSES.includes(offer.status) && !offer.sales_quote_id);
 
+  const { can } = usePermissions();
+  const mayCreate = can("prospect_offer.create");
+  const mayEdit = can("prospect_offer.edit");
+  const mayDelete = can("prospect_offer.delete");
+  const mayConvert = can("prospect_offer.convert");
+  const addTarget = offer && canEdit && mayEdit ? offer : null;
+  const mayAdd = addTarget ? mayEdit : mayCreate;
+
   /*
    * While editing (or before any offer exists) prices are in the prospect's
    * currency; a saved offer is shown in the currency it was saved in.
@@ -422,7 +431,14 @@ export default function ProspectPricingTab({
 
     if (!draft) {
       const target = offer ?? primaryOffer;
-      const editable = target && EDITABLE_STATUSES.includes(target.status);
+      const editable =
+        target && EDITABLE_STATUSES.includes(target.status) && mayEdit;
+
+      if (!editable && !mayCreate) {
+        onAddItemsHandled?.();
+        return;
+      }
+
       startEdit(editable ? target : null);
     }
     setItemModalOpen(true);
@@ -708,6 +724,7 @@ export default function ProspectPricingTab({
               </a>
             ) : (
               canConvertToQuote &&
+              mayConvert &&
               !editing &&
               offer.lines.length > 0 &&
               !["CANCELLED", "REJECTED", "EXPIRED"].includes(offer.status) && (
@@ -758,7 +775,7 @@ export default function ProspectPricingTab({
             </>
           ) : readOnly ? null : (
             <>
-              {offer && (
+              {offer && mayEdit && (
                 <button
                   type="button"
                   onClick={() => startEdit(offer)}
@@ -774,18 +791,20 @@ export default function ProspectPricingTab({
                   Edit quote
                 </button>
               )}
-              <button
-                type="button"
-                onClick={() => {
-                  startEdit(offer && canEdit ? offer : null);
-                  setItemModalOpen(true);
-                }}
-                disabled={busy || loading}
-                className={outlineButton}
-              >
-                <Icon icon="lucide:plus" />
-                Add item
-              </button>
+              {mayAdd && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    startEdit(addTarget);
+                    setItemModalOpen(true);
+                  }}
+                  disabled={busy || loading}
+                  className={outlineButton}
+                >
+                  <Icon icon="lucide:plus" />
+                  Add item
+                </button>
+              )}
             </>
           )}
           
@@ -827,7 +846,7 @@ export default function ProspectPricingTab({
               ? "Click Edit to add products and prices."
               : "Add the products this prospect is interested in to build a quote."}
           </p>
-          {!readOnly && (
+          {!readOnly && mayCreate && (
             <button
               type="button"
               onClick={() => {
@@ -1165,7 +1184,7 @@ export default function ProspectPricingTab({
                     Status
                     <select
                       value={offer.status}
-                      disabled={busy}
+                      disabled={busy || !mayEdit}
                       onChange={(event) =>
                         void runAction(() =>
                           setStatus(
@@ -1184,7 +1203,7 @@ export default function ProspectPricingTab({
                     </select>
                   </label>
 
-                  {!offer.is_primary && (
+                  {!offer.is_primary && mayEdit && (
                     <button
                       type="button"
                       disabled={busy}
@@ -1195,16 +1214,19 @@ export default function ProspectPricingTab({
                     </button>
                   )}
 
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => startEdit(null)}
-                    className="rounded-md px-2 py-1 font-medium text-emerald-700 hover:bg-emerald-50"
-                  >
-                    + New offer
-                  </button>
+                  {mayCreate && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => startEdit(null)}
+                      className="rounded-md px-2 py-1 font-medium text-emerald-700 hover:bg-emerald-50"
+                    >
+                      + New offer
+                    </button>
+                  )}
 
                   {offer.status === "DRAFT" &&
+                    mayDelete &&
                     (confirmDelete ? (
                       <span className="flex items-center gap-1">
                         Delete offer?

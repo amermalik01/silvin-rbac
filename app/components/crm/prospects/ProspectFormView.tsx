@@ -45,6 +45,7 @@ import ItemLookupModal, {
 import Breadcrumbs from "../../layout/shared/breadcrumb/BreadcrumbComp";
 import { useLoader } from "@/app/context/LoaderContext";
 import { DatePicker } from "@/components/ui/date-picker";
+import { usePermissions } from "@/lib/hooks/usePermissions";
 
 type CurrencyOption = {
   id: string;
@@ -282,6 +283,8 @@ export default function ProspectFormView({
 
   /* Fields are locked in view mode and always once converted. */
   const readOnly = isConverted || !isEditing;
+  const { can } = usePermissions();
+  const lockedForUser = isConverted || !can("prospect.edit");
 
   const handleCancelEdit = async () => {
     setError("");
@@ -523,7 +526,7 @@ export default function ProspectFormView({
             initialActivities={details.activities}
             onAddActivity={() => setActivityOpen(true)}
             onRefresh={loadProspect}
-            readOnly={isConverted}
+            readOnly={lockedForUser}
           />
         ) : (
           <div className="py-12 text-center">
@@ -547,7 +550,7 @@ export default function ProspectFormView({
           return (
             <ProspectFollowUpPanel
               prospectId={prospectId}
-              readOnly={isConverted}
+              readOnly={lockedForUser}
               values={{
                 last_contacted_at: header.last_contacted_at,
                 next_follow_up_at: header.next_follow_up_at,
@@ -643,7 +646,7 @@ export default function ProspectFormView({
 
       case "notes":
         return prospectId ? (
-          <ProspectNotesList prospectId={prospectId} readonly={isConverted} />
+          <ProspectNotesList prospectId={prospectId} readonly={lockedForUser} />
         ) : (
           <div className="py-12 text-center">
             <Icon
@@ -661,7 +664,7 @@ export default function ProspectFormView({
           <AttachmentsTab
             module="prospect"
             recordId={prospectId}
-            readonly={isConverted}
+            readonly={lockedForUser}
           />
         ) : (
           <div className="py-12 text-center">
@@ -676,6 +679,14 @@ export default function ProspectFormView({
         );
 
       case "pricing":
+        if (prospectId && !can("prospect_offer.view")) {
+          return (
+            <div className="py-12 text-center text-sm text-slate-500">
+              You do not have access to prospect pricing.
+            </div>
+          );
+        }
+
         return prospectId ? (
           <ProspectPricingTab
             offersState={offersState}
