@@ -229,6 +229,9 @@ export default function EmployeeSalaryTab({
                   Days
                 </span>
               </div>
+              <p className="sm:col-start-2 sm:col-span-2 text-[11px] text-slate-500">
+                Used as their Annual Leave allowance each year in Leaves.
+              </p>
             </div>
           </Section>
         </div>

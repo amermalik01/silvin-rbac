@@ -11,7 +11,12 @@ export function leaveErrorResponse(err: unknown, fallback: string): NextResponse
   }
 
   if (err instanceof LeaveError) {
-    return NextResponse.json({ error: err.message }, { status: err.status });
+    return NextResponse.json(
+      err.attendanceClash
+        ? { error: err.message, code: "attendance_clash", attendance: err.attendanceClash }
+        : { error: err.message },
+      { status: err.status },
+    );
   }
 
   console.error("[HR LEAVE]", err);

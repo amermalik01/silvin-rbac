@@ -32,7 +32,8 @@ export class LeaveTypeService {
       `
       SELECT
         t.id, t.code, t.name, t.days_allowed, t.is_paid, t.status, t.color, t.description,
-        EXISTS (SELECT 1 FROM hr_leave_requests r WHERE r.leave_type_id = t.id) AS in_use
+        EXISTS (SELECT 1 FROM hr_leave_requests r WHERE r.leave_type_id = t.id) AS in_use,
+        upper(t.code) = 'ANNUAL' AS uses_entitlement
       FROM hr_leave_types t
       WHERE t.company_id = $1
       ORDER BY t.status, t.days_allowed DESC, t.name

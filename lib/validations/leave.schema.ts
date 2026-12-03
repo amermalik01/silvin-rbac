@@ -50,6 +50,8 @@ export const leaveSettingsSchema = z
 export const leaveDecisionSchema = z.object({
   action: z.enum(["approve", "reject", "cancel"]),
   note: z.string().trim().max(500).optional().default(""),
+  /** Approve even though the person was marked present on some of these days; those days become "on leave". */
+  convert_attendance: z.boolean().optional().default(false),
 });
 
 export const leaveFilterSchema = z.object({

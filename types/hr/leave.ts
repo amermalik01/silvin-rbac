@@ -35,6 +35,8 @@ export interface LeaveType {
   color: LeaveColor;
   description: string | null;
   in_use: boolean;
+  /** Annual leave: each person's allowance is the entitled holidays on their HR record (days_allowed is the fallback). */
+  uses_entitlement: boolean;
 }
 
 export interface LeaveRequest {
@@ -77,11 +79,16 @@ export interface LeaveOptions {
   settings: LeaveSettings;
 }
 
+/** Where a yearly allowance comes from: the person's HR record, or the leave type's company-wide days. */
+export type AllowanceSource = "employee" | "company";
+
 export interface LeaveBalance {
   leave_type_id: string;
   leave_type_name: string;
   color: LeaveColor;
+  uses_entitlement: boolean;
   allowance: number | null;
+  allowance_source: AllowanceSource | null;
   taken: number;
   pending: number;
   remaining: number | null;

@@ -296,7 +296,9 @@ export default function LeaveRequestDialog({ open, onClose, onSaved, options, ba
                       </span>
                       <span className="mt-0.5 block text-xs text-slate-500">
                         {left === undefined
-                          ? t.days_allowed > 0
+                          ? t.uses_entitlement
+                            ? "Their entitled holidays"
+                            : t.days_allowed > 0
                             ? `${t.days_allowed} days a year`
                             : "No yearly limit"
                           : left === null

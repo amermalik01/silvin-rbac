@@ -33,6 +33,7 @@ type Draft = {
   id: string | null;
   name: string;
   days_allowed: string;
+  uses_entitlement: boolean;
   is_paid: boolean;
   color: LeaveColor;
   description: string;
@@ -43,6 +44,7 @@ const EMPTY: Draft = {
   id: null,
   name: "",
   days_allowed: "0",
+  uses_entitlement: false,
   is_paid: true,
   color: "sky",
   description: "",
@@ -107,6 +109,7 @@ export default function LeaveTypesDialog({
     id: t.id,
     name: t.name,
     days_allowed: String(t.days_allowed),
+    uses_entitlement: t.uses_entitlement,
     is_paid: t.is_paid,
     color: t.color,
     description: t.description ?? "",
@@ -165,9 +168,11 @@ export default function LeaveTypesDialog({
                       )}
                     </div>
                     <div className="text-xs text-slate-500">
-                      {t.days_allowed > 0
-                        ? `${t.days_allowed} days a year`
-                        : "No yearly limit"}{" "}
+                      {t.uses_entitlement
+                        ? `Each person's entitled holidays (HR record)${t.days_allowed > 0 ? `, else ${t.days_allowed} days` : ""}`
+                        : t.days_allowed > 0
+                          ? `${t.days_allowed} days a year`
+                          : "No yearly limit"}{" "}
                       · {t.is_paid ? "Paid" : "Unpaid"}
                       {t.description ? ` · ${t.description}` : ""}
                     </div>
@@ -249,7 +254,7 @@ function TypeForm({
           />
         </label>
         <label className="space-y-1 text-xs font-medium text-slate-600 dark:text-slate-400">
-          Days per year
+          {draft.uses_entitlement ? "Days if not set on HR record" : "Days per year"}
           <input
             type="number"
             min={0}
@@ -263,6 +268,14 @@ function TypeForm({
           </span>
         </label>
       </div>
+
+      {draft.uses_entitlement && (
+        <p className="flex items-start gap-1.5 rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-900 dark:bg-sky-950/40 dark:text-sky-200">
+          <Icon icon="tabler:link" className="mt-0.5 shrink-0" />
+          Each person gets the <b className="mx-0.5">Entitled Holidays</b> set on their HR record (Salary tab). Change it
+          there and their balance updates straight away. This number is only used for people without one.
+        </p>
+      )}
 
       <label className="block space-y-1 text-xs font-medium text-slate-600 dark:text-slate-400">
         Short description (optional)

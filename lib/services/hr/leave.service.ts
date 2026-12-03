@@ -9,6 +9,7 @@ import {
   describePartDay,
   formatClock,
   formatLeaveDays,
+  isWorkingDay,
   leaveWindow,
   offDaysBetween,
   timeToMinutes,
@@ -39,14 +40,22 @@ import {
   withTransaction,
   type ActorScope,
 } from "./hr-scope";
-import { LeaveError } from "./leave-error";
+import { LeaveError, type AttendanceClash } from "./leave-error";
 import { LeaveSettingsService } from "./leave-settings.service";
 import { LeaveTypeService } from "./leave-type.service";
 
+/** Annual leave follows each person's entitled holidays (HR record); other types use their own yearly days. */
 const ALLOWANCE = `
   CASE
     WHEN upper(t.code) = 'ANNUAL' AND COALESCE(e.entitled_holidays, 0) > 0 THEN e.entitled_holidays::float8
     WHEN t.days_allowed > 0 THEN t.days_allowed::float8
+    ELSE NULL
+  END`;
+
+const ALLOWANCE_SOURCE = `
+  CASE
+    WHEN upper(t.code) = 'ANNUAL' AND COALESCE(e.entitled_holidays, 0) > 0 THEN 'employee'
+    WHEN t.days_allowed > 0 THEN 'company'
     ELSE NULL
   END`;
 
@@ -115,6 +124,39 @@ async function findRequest(
   return row;
 }
 
+/** Days inside a full-day booking (working days, plus days off it counts) on which the person was marked as in. */
+async function attendanceClashes(
+  client: PoolClient,
+  companyId: string,
+  employeeId: string,
+  start: string,
+  end: string,
+  countedOffDays: string[],
+  settings: LeaveSettings,
+): Promise<(AttendanceClash & { id: string })[]> {
+  const result = await client.query<AttendanceClash & { id: string }>(
+    `
+    SELECT id, to_char(attendance_date, 'YYYY-MM-DD') AS date, attendance_no, status
+    FROM hr_attendance
+    WHERE company_id = $1 AND employee_id = $2 AND voided_at IS NULL
+      AND status IN ('present', 'half_day')
+      AND attendance_date BETWEEN $3::date AND $4::date
+    ORDER BY attendance_date
+    FOR UPDATE
+    `,
+    [companyId, employeeId, start, end],
+  );
+
+  return result.rows.filter((r) => isWorkingDay(r.date, settings) || countedOffDays.includes(r.date));
+}
+
+function clashDays(clashes: AttendanceClash[]): string {
+  const days = clashes.map((c) =>
+    new Date(`${c.date}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }),
+  );
+  return days.length > 1 ? `${days.slice(0, -1).join(", ")} and ${days[days.length - 1]}` : days[0];
+}
+
 async function validateRequest(
   client: PoolClient,
   companyId: string,
@@ -176,6 +218,25 @@ async function validateRequest(
 
     if (minutes >= workdayMinutes(settings)) {
       throw new LeaveError("That covers the whole working day. Choose Full day instead.", 400);
+    }
+  }
+
+  // A full day off can't be booked over a day they were already marked as in.
+  if (period.duration_type === "full") {
+    const clashes = await attendanceClashes(
+      client,
+      companyId,
+      input.employee_id,
+      input.start_date,
+      input.end_date,
+      input.counted_off_days,
+      settings,
+    );
+    if (clashes.length) {
+      throw new LeaveError(
+        `${emp.name} was marked present on ${clashDays(clashes)}, so ${clashes.length > 1 ? "those days" : "that day"} can't be booked as a full day off. Change their attendance first, or book a half day or hours instead.`,
+        409,
+      );
     }
   }
 
@@ -458,7 +519,9 @@ export class LeaveService {
         t.id AS leave_type_id,
         t.name AS leave_type_name,
         t.color,
+        upper(t.code) = 'ANNUAL' AS uses_entitlement,
         ${ALLOWANCE} AS allowance,
+        ${ALLOWANCE_SOURCE} AS allowance_source,
         COALESCE(SUM(r.total_days) FILTER (WHERE r.status = 'approved'), 0)::float8 AS taken,
         COALESCE(SUM(r.total_days) FILTER (WHERE r.status = 'pending'), 0)::float8 AS pending
       FROM employees e
@@ -473,7 +536,7 @@ export class LeaveService {
         AND COALESCE(e.status, 'active') = 'active'
         AND ${cond.sql}
       GROUP BY e.id, d.name, t.id
-      ORDER BY employee_name, t.days_allowed DESC, t.name
+      ORDER BY employee_name, upper(t.code) = 'ANNUAL' DESC, t.days_allowed DESC, t.name
       `,
       [companyId, year, ...cond.params],
     );
@@ -498,7 +561,9 @@ export class LeaveService {
         leave_type_id: row.leave_type_id,
         leave_type_name: row.leave_type_name,
         color: row.color as LeaveColor,
+        uses_entitlement: row.uses_entitlement,
         allowance: row.allowance,
+        allowance_source: row.allowance_source,
         taken: row.taken,
         pending: row.pending,
         remaining: row.allowance === null ? null : row.allowance - row.taken - row.pending,
@@ -612,6 +677,75 @@ export class LeaveService {
     });
   }
 
+  /**
+   * Approving full-day leave over days the person was marked present: refuse with the list of days
+   * unless the approver confirmed, then record those days as on leave.
+   */
+  private static async settleAttendance(
+    client: PoolClient,
+    ctx: AuthContext,
+    id: string,
+    convert: boolean,
+  ): Promise<void> {
+    const req = await client.query<{
+      employee_id: string;
+      name: string;
+      leave_no: string;
+      duration_type: string;
+      start_date: string;
+      end_date: string;
+      counted_off_days: string[];
+    }>(
+      `
+      SELECT r.employee_id, ${EMPLOYEE_NAME} AS name, r.leave_no, r.duration_type,
+             to_char(r.start_date, 'YYYY-MM-DD') AS start_date, to_char(r.end_date, 'YYYY-MM-DD') AS end_date,
+             ARRAY(SELECT to_char(x, 'YYYY-MM-DD') FROM unnest(r.counted_off_days) AS x) AS counted_off_days
+      FROM hr_leave_requests r
+      INNER JOIN employees e ON e.id = r.employee_id
+      WHERE r.id = $1 AND r.company_id = $2
+      `,
+      [id, ctx.companyId],
+    );
+
+    const r = req.rows[0];
+    if (!r || r.duration_type !== "full") return;
+
+    // Same lock attendance marking takes, so nobody is marked in while this is decided.
+    await client.query(`SELECT 1 FROM employees WHERE id = $1 FOR UPDATE`, [r.employee_id]);
+
+    const settings = await LeaveSettingsService.get(ctx.companyId, client);
+    const clashes = await attendanceClashes(
+      client,
+      ctx.companyId,
+      r.employee_id,
+      r.start_date,
+      r.end_date,
+      r.counted_off_days,
+      settings,
+    );
+
+    if (!clashes.length) return;
+
+    if (!convert) {
+      throw new LeaveError(
+        `${r.name} was marked present on ${clashDays(clashes)}. Approving will change ${clashes.length > 1 ? "those days" : "that day"} to on leave.`,
+        409,
+        clashes.map(({ date, attendance_no, status }) => ({ date, attendance_no, status })),
+      );
+    }
+
+    await client.query(
+      `
+      UPDATE hr_attendance
+      SET status = 'leave', check_in = NULL, check_out = NULL, break_minutes = 0,
+          worked_minutes = 0, late_minutes = 0, early_leave_minutes = 0, overtime_minutes = 0,
+          remarks = $3, updated_by = $4, updated_at = now()
+      WHERE company_id = $1 AND id = ANY($2::uuid[])
+      `,
+      [ctx.companyId, clashes.map((c) => c.id), `Changed to leave when ${r.leave_no} was approved`, ctx.userId],
+    );
+  }
+
   static async decide(ctx: AuthContext, id: string, input: LeaveDecisionInput): Promise<LeaveStatus> {
     const scope = await resolveScope(ctx);
 
@@ -631,6 +765,10 @@ export class LeaveService {
 
       if (input.action === "cancel" && current.status !== "approved") {
         throw new LeaveError("Only approved leave can be cancelled.", 409);
+      }
+
+      if (input.action === "approve") {
+        await LeaveService.settleAttendance(client, ctx, id, input.convert_attendance);
       }
 
       await client.query(

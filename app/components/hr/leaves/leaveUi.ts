@@ -68,6 +68,29 @@ export const COLOR_STYLES: Record<
   },
 };
 
+/* Colours for telling people apart on the calendar. Static class names so Tailwind keeps them. */
+const PERSON_STYLES: { dot: string; soft: string }[] = [
+  { dot: "bg-sky-500", soft: "bg-sky-100 text-sky-900 border-sky-300 dark:bg-sky-900/40 dark:text-sky-200 dark:border-sky-800" },
+  { dot: "bg-rose-500", soft: "bg-rose-100 text-rose-900 border-rose-300 dark:bg-rose-900/40 dark:text-rose-200 dark:border-rose-800" },
+  { dot: "bg-amber-500", soft: "bg-amber-100 text-amber-900 border-amber-300 dark:bg-amber-900/40 dark:text-amber-200 dark:border-amber-800" },
+  { dot: "bg-violet-500", soft: "bg-violet-100 text-violet-900 border-violet-300 dark:bg-violet-900/40 dark:text-violet-200 dark:border-violet-800" },
+  { dot: "bg-emerald-500", soft: "bg-emerald-100 text-emerald-900 border-emerald-300 dark:bg-emerald-900/40 dark:text-emerald-200 dark:border-emerald-800" },
+  { dot: "bg-orange-500", soft: "bg-orange-100 text-orange-900 border-orange-300 dark:bg-orange-900/40 dark:text-orange-200 dark:border-orange-800" },
+  { dot: "bg-indigo-500", soft: "bg-indigo-100 text-indigo-900 border-indigo-300 dark:bg-indigo-900/40 dark:text-indigo-200 dark:border-indigo-800" },
+  { dot: "bg-teal-500", soft: "bg-teal-100 text-teal-900 border-teal-300 dark:bg-teal-900/40 dark:text-teal-200 dark:border-teal-800" },
+  { dot: "bg-fuchsia-500", soft: "bg-fuchsia-100 text-fuchsia-900 border-fuchsia-300 dark:bg-fuchsia-900/40 dark:text-fuchsia-200 dark:border-fuchsia-800" },
+  { dot: "bg-lime-500", soft: "bg-lime-100 text-lime-900 border-lime-300 dark:bg-lime-900/40 dark:text-lime-200 dark:border-lime-800" },
+  { dot: "bg-cyan-500", soft: "bg-cyan-100 text-cyan-900 border-cyan-300 dark:bg-cyan-900/40 dark:text-cyan-200 dark:border-cyan-800" },
+  { dot: "bg-pink-500", soft: "bg-pink-100 text-pink-900 border-pink-300 dark:bg-pink-900/40 dark:text-pink-200 dark:border-pink-800" },
+];
+
+/** The same colour for a person every time, wherever they appear. */
+export function personStyle(employeeId: string): { dot: string; soft: string } {
+  let hash = 0;
+  for (let i = 0; i < employeeId.length; i += 1) hash = (hash * 31 + employeeId.charCodeAt(i)) >>> 0;
+  return PERSON_STYLES[hash % PERSON_STYLES.length];
+}
+
 export const STATUS_STYLES: Record<LeaveStatus, { label: string; className: string; icon: string }> = {
   pending: {
     label: "Waiting for approval",

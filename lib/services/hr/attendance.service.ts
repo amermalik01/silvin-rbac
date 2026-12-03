@@ -229,6 +229,49 @@ async function lockEmployee(
   return emp.name;
 }
 
+/** Approved full-day leave on that day (days off only when the request counted them), or null. */
+async function fullDayLeaveOn(
+  client: PoolClient,
+  companyId: string,
+  employeeId: string,
+  date: string,
+  hours: LeaveSettings,
+): Promise<string | null> {
+  const result = await client.query<{ leave_no: string; counted: boolean }>(
+    `
+    SELECT leave_no, $3::date = ANY(counted_off_days) AS counted
+    FROM hr_leave_requests
+    WHERE company_id = $1 AND employee_id = $2 AND status = 'approved' AND duration_type = 'full'
+      AND $3::date BETWEEN start_date AND end_date
+    `,
+    [companyId, employeeId, date],
+  );
+
+  const hit = result.rows.find((r) => r.counted || isWorkingDay(date, hours));
+  return hit ? hit.leave_no : null;
+}
+
+/** People on approved full-day leave can only be recorded as on leave (or holiday) that day. */
+async function assertNotOnLeave(
+  client: PoolClient,
+  companyId: string,
+  employeeId: string,
+  date: string,
+  status: AttendanceStatus,
+  rules: Rules,
+  who: string,
+) {
+  if (status === "leave" || status === "holiday") return;
+
+  const leaveNo = await fullDayLeaveOn(client, companyId, employeeId, date, rules.hours);
+  if (leaveNo) {
+    throw new AttendanceError(
+      `${who} on approved leave on ${longDate(date)} (${leaveNo}). Cancel that leave first if they actually came in.`,
+      409,
+    );
+  }
+}
+
 /** Only leave and holidays can be planned ahead; the rest is recorded on the day or after it. */
 function assertDateAllowed(date: string, status: AttendanceStatus, today: string) {
   if (date > today && status !== "leave" && status !== "holiday") {
@@ -563,6 +606,8 @@ export class AttendanceService {
 
       assertDateAllowed(input.attendance_date, input.status, rules.today);
 
+      await assertNotOnLeave(client, ctx.companyId, input.employee_id, input.attendance_date, input.status, rules, `${name} is`);
+
       const existing = await existingFor(client, ctx.companyId, input.employee_id, input.attendance_date);
 
       if (existing && !existing.voided) {
@@ -590,6 +635,7 @@ export class AttendanceService {
       const row = await findRecord(client, ctx.companyId, id, scope);
 
       assertDateAllowed(row.attendance_date, input.status, rules.today);
+      await assertNotOnLeave(client, ctx.companyId, row.employee_id, row.attendance_date, input.status, rules, "This person is");
       await updateTimes(client, ctx, id, input, input.remarks, rules);
     });
   }
@@ -618,10 +664,13 @@ export class AttendanceService {
           in_scope: boolean;
           name: string;
           attendance_date: string;
+          employee_id: string;
+          status: AttendanceStatus;
         }>(
           `
           SELECT ${VERSION} AS version, a.voided_at IS NOT NULL AS voided, (${cond.sql}) AS in_scope,
-                 ${EMPLOYEE_NAME} AS name, to_char(a.attendance_date, 'YYYY-MM-DD') AS attendance_date
+                 ${EMPLOYEE_NAME} AS name, to_char(a.attendance_date, 'YYYY-MM-DD') AS attendance_date,
+                 a.employee_id, a.status
           FROM hr_attendance a
           INNER JOIN employees e ON e.id = a.employee_id
           WHERE a.id = $1 AND a.company_id = $2
@@ -651,6 +700,12 @@ export class AttendanceService {
         // Taking a mark away or bringing one back is marking; changing a live one is editing.
         if (change.action === "set" ? !access.edit : !access.create) {
           throw new AttendanceError("You do not have permission to do this", 403);
+        }
+
+        // Never put a "came in" mark back onto a day of approved leave.
+        const target = change.action === "set" ? change.state.status : change.action === "revive" ? row.status : null;
+        if (target) {
+          await assertNotOnLeave(client, ctx.companyId, row.employee_id, row.attendance_date, target, rules, `${row.name} is`);
         }
 
         if (change.action === "set") {
@@ -730,6 +785,14 @@ export class AttendanceService {
       const created: string[] = [];
 
       for (const row of allowed.rows) {
+        if (
+          input.status !== "leave" &&
+          input.status !== "holiday" &&
+          (await fullDayLeaveOn(client, ctx.companyId, row.id, input.attendance_date, rules.hours))
+        ) {
+          continue; // On approved leave that day: left as on leave.
+        }
+
         const undone = await existingFor(client, ctx.companyId, row.id, input.attendance_date);
 
         if (undone) {
@@ -774,6 +837,7 @@ export class AttendanceService {
       const live = existing && !existing.voided ? existing : null;
 
       if (input.action === "in") {
+        await assertNotOnLeave(client, ctx.companyId, employeeId, rules.today, "present", rules, "You are");
         if (live?.check_in) throw new AttendanceError(`You already checked in at ${live.check_in}.`, 409);
         if (live) {
           throw new AttendanceError("Today is already recorded for you. Ask HR if it needs changing.", 409);
