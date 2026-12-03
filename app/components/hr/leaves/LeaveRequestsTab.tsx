@@ -37,11 +37,10 @@ type Props = {
   options: LeaveOptions | undefined;
   myEmployeeId: string | null;
   canEdit: boolean;
-  canDelete: boolean;
   canApprove: boolean;
   isAdmin: boolean;
   onEdit: (row: LeaveRequest) => void;
-  onDelete: (row: LeaveRequest) => void;
+  onWithdraw: (row: LeaveRequest) => void;
   onDecide: (row: LeaveRequest, decision: LeaveDecision) => void;
 };
 
@@ -91,11 +90,10 @@ export default function LeaveRequestsTab({
   options,
   myEmployeeId,
   canEdit,
-  canDelete,
   canApprove,
   isAdmin,
   onEdit,
-  onDelete,
+  onWithdraw,
   onDecide,
 }: Props) {
   const [searchInput, setSearchInput] = useState(filters.search);
@@ -378,12 +376,12 @@ export default function LeaveRequestsTab({
                             onClick={() => onEdit(row)}
                           />
                         )}
-                        {row.status !== "approved" && canDelete && (
+                        {row.status === "pending" && canEdit && (
                           <IconButton
-                            icon="tabler:trash"
-                            label="Delete request"
+                            icon="tabler:arrow-back-up"
+                            label="Withdraw request"
                             tone="rose"
-                            onClick={() => onDelete(row)}
+                            onClick={() => onWithdraw(row)}
                           />
                         )}
                       </div>

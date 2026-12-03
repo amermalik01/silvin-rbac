@@ -46,9 +46,10 @@ export class LeaveTypeService {
   static async create(companyId: string, input: LeaveTypeInput): Promise<void> {
     const base = toCode(input.name);
 
+    // Match on the shortened prefix so numbered codes (BASE_2, …) are seen as taken too.
     const taken = await runQuery<{ code: string }>(
       `SELECT upper(code) AS code FROM hr_leave_types WHERE company_id = $1 AND upper(code) LIKE $2`,
-      [companyId, `${base}%`],
+      [companyId, `${base.slice(0, 17)}%`],
     );
 
     const codes = new Set(taken.rows.map((r) => r.code));
@@ -84,23 +85,5 @@ export class LeaveTypeService {
     } catch (err) {
       friendlyError(err);
     }
-  }
-
-  static async remove(companyId: string, id: string): Promise<void> {
-    const usage = await runQuery<{ count: number }>(
-      `SELECT COUNT(*)::int AS count FROM hr_leave_requests WHERE leave_type_id = $1 AND company_id = $2`,
-      [id, companyId],
-    );
-
-    if (usage.rows[0].count > 0) {
-      throw new LeaveError(
-        `This type is used by ${usage.rows[0].count} leave request(s). Switch it off instead of deleting it.`,
-        409,
-      );
-    }
-
-    const result = await runQuery(`DELETE FROM hr_leave_types WHERE id = $1 AND company_id = $2`, [id, companyId]);
-
-    if (!result.rowCount) throw new LeaveError("This leave type no longer exists.", 404);
   }
 }

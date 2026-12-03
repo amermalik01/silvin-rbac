@@ -2,7 +2,7 @@
 
 import type { PoolClient } from "pg";
 
-import { pool, runQuery } from "@/lib/db";
+import { runQuery } from "@/lib/db";
 import type { AuthContext } from "@/lib/auth/authorize";
 import {
   computeLeave,
@@ -32,18 +32,16 @@ import type {
   LeaveSummary,
 } from "@/types/hr/leave";
 
+import {
+  EMPLOYEE_NAME,
+  resolveScope,
+  scopeCondition,
+  withTransaction,
+  type ActorScope,
+} from "./hr-scope";
 import { LeaveError } from "./leave-error";
 import { LeaveSettingsService } from "./leave-settings.service";
 import { LeaveTypeService } from "./leave-type.service";
-
-type ActorScope =
-  | { kind: "company"; employeeId: string | null }
-  | { kind: "department"; employeeId: string | null; departmentId: string }
-  | { kind: "own"; employeeId: string | null };
-
-type Condition = { sql: string; params: unknown[] };
-
-const EMPLOYEE_NAME = `COALESCE(NULLIF(e.display_name, ''), CONCAT_WS(' ', e.first_name, e.last_name))`;
 
 const ALLOWANCE = `
   CASE
@@ -83,42 +81,6 @@ const REQUEST_SELECT = `
   LEFT JOIN users u ON u.id = r.decided_by
 `;
 
-async function resolveScope(ctx: AuthContext): Promise<ActorScope> {
-  const result = await runQuery<{ employee_id: string | null; department_id: string | null }>(
-    `
-    SELECT u.employee_id, e.department_id
-    FROM users u
-    LEFT JOIN employees e ON e.id = u.employee_id AND e.company_id = u.company_id
-    WHERE u.id = $1 AND u.company_id = $2
-    `,
-    [ctx.userId, ctx.companyId],
-  );
-
-  const employeeId = result.rows[0]?.employee_id ?? null;
-  const departmentId = result.rows[0]?.department_id ?? null;
-
-  if (ctx.isAdmin || ctx.scope === "company") return { kind: "company", employeeId };
-
-  if (ctx.scope === "department" && departmentId) {
-    return { kind: "department", employeeId, departmentId };
-  }
-
-  return { kind: "own", employeeId };
-}
-
-/** SQL limiting employees (alias `e`) to what the actor may see or act on. */
-function scopeCondition(scope: ActorScope, nextIndex: number): Condition {
-  if (scope.kind === "company") return { sql: "TRUE", params: [] };
-
-  if (scope.kind === "department") {
-    return { sql: `e.department_id = $${nextIndex}`, params: [scope.departmentId] };
-  }
-
-  return scope.employeeId
-    ? { sql: `e.id = $${nextIndex}`, params: [scope.employeeId] }
-    : { sql: "FALSE", params: [] };
-}
-
 function scopeDeniedMessage(scope: ActorScope): string {
   if (scope.kind === "department") return "You can only manage leave for people in your department.";
   if (scope.employeeId) return "You can only manage your own leave.";
@@ -151,22 +113,6 @@ async function findRequest(
   if (!row.in_scope) throw new LeaveError(scopeDeniedMessage(scope), 403);
 
   return row;
-}
-
-async function withTransaction<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
-  const client = await pool.connect();
-
-  try {
-    await client.query("BEGIN");
-    const result = await work(client);
-    await client.query("COMMIT");
-    return result;
-  } catch (err) {
-    await client.query("ROLLBACK");
-    throw err;
-  } finally {
-    client.release();
-  }
 }
 
 async function validateRequest(
@@ -638,17 +584,31 @@ export class LeaveService {
     });
   }
 
-  static async remove(ctx: AuthContext, id: string): Promise<void> {
+  /** The person (or whoever may change their leave) takes back a request that hasn't been decided yet. Kept as cancelled. */
+  static async withdraw(ctx: AuthContext, id: string): Promise<void> {
     const scope = await resolveScope(ctx);
 
     await withTransaction(async (client) => {
       const current = await findRequest(client, ctx.companyId, id, scope, true);
 
-      if (current.status === "approved") {
-        throw new LeaveError("Approved leave can't be deleted. Cancel it instead.", 409);
+      if (current.status !== "pending") {
+        throw new LeaveError(
+          current.status === "approved"
+            ? "This leave is already approved. Ask HR to cancel it."
+            : `This request has already been ${current.status}.`,
+          409,
+        );
       }
 
-      await client.query(`DELETE FROM hr_leave_requests WHERE id = $1 AND company_id = $2`, [id, ctx.companyId]);
+      await client.query(
+        `
+        UPDATE hr_leave_requests
+        SET status = 'cancelled', decided_by = $3, decided_at = now(),
+            decision_note = 'Withdrawn before a decision', updated_at = now()
+        WHERE id = $1 AND company_id = $2
+        `,
+        [id, ctx.companyId, ctx.userId],
+      );
     });
   }
 

@@ -36,14 +36,3 @@ export const PUT = withPermission("hr_leave.edit", async (req, context: Context,
   }
 });
 
-export const DELETE = withPermission("hr_leave.delete", async (_req, context: Context, auth) => {
-  try {
-    const id = idSchema.parse((await context.params).id);
-
-    await LeaveService.remove(auth, id);
-
-    return NextResponse.json({ success: true });
-  } catch (err) {
-    return leaveErrorResponse(err, "Could not delete the leave request");
-  }
-});

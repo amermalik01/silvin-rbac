@@ -53,14 +53,12 @@ type Props = {
   open: boolean;
   onClose: () => void;
   onChanged: () => void;
-  canDelete: boolean;
 };
 
 export default function LeaveTypesDialog({
   open,
   onClose,
   onChanged,
-  canDelete,
 }: Props) {
   const { data: types, mutate } = useSWR<LeaveType[]>(
     open ? "/api/hr/leave-types" : null,
@@ -102,23 +100,6 @@ export default function LeaveTypesDialog({
       );
     } finally {
       setSaving(false);
-    }
-  };
-
-  const remove = async (type: LeaveType) => {
-    if (!confirm(`Delete "${type.name}"? This can't be undone.`)) return;
-
-    try {
-      await mutate(
-        await sendJson<LeaveType[]>(`/api/hr/leave-types/${type.id}`, "DELETE"),
-        { revalidate: false },
-      );
-      onChanged();
-      toast.success("Leave type deleted");
-    } catch (err) {
-      toast.error(
-        err instanceof Error ? err.message : "Could not delete the leave type",
-      );
     }
   };
 
@@ -204,18 +185,6 @@ export default function LeaveTypesDialog({
                       <Icon icon="tabler:pencil" className="text-lg" />
                     </button>
                   </Hint>
-                  {canDelete && !t.in_use && (
-                    <Hint label="Delete">
-                      <button
-                        type="button"
-                        onClick={() => void remove(t)}
-                        aria-label="Delete"
-                        className="flex h-8 w-8 items-center justify-center rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
-                      >
-                        <Icon icon="tabler:trash" className="text-lg" />
-                      </button>
-                    </Hint>
-                  )}
                 </div>
               ),
             )

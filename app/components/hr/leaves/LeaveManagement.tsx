@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import Breadcrumbs from "@/app/components/layout/shared/breadcrumb/BreadcrumbComp";
 import { DEFAULT_LEAVE_SETTINGS, describePartDay, formatLeaveDays } from "@/lib/hr/leave-days";
 import { usePermissions } from "@/lib/hooks/usePermissions";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import type { LeaveOptions, LeaveRequest, LeaveSettings, LeaveSummary } from "@/types/hr/leave";
 
 import LeaveBalancesTab from "./LeaveBalancesTab";
@@ -100,6 +101,7 @@ function PeopleList({
 export default function LeaveManagement() {
   const { slug } = useParams<{ slug: string }>();
   const { can, isAdmin } = usePermissions();
+  const confirm = useConfirm();
 
   const thisYear = new Date().getFullYear();
   const [year, setYear] = useState(thisYear);
@@ -146,15 +148,23 @@ export default function LeaveManagement() {
     setRequestOpen(true);
   };
 
-  const removeRequest = async (row: LeaveRequest) => {
-    if (!confirm(`Delete leave request ${row.leave_no} for ${row.employee_name}?`)) return;
+  const withdrawRequest = async (row: LeaveRequest) => {
+    const yes = await confirm({
+      title: `Withdraw ${row.leave_no}?`,
+      description: `${row.employee_name}'s request for ${formatLeaveRange(row.start_date, row.end_date)} will be marked as cancelled. It stays in the list for the record.`,
+      confirmLabel: "Withdraw request",
+      cancelLabel: "Keep it",
+      tone: "warning",
+      icon: "tabler:arrow-back-up",
+    });
+    if (!yes) return;
 
     try {
-      await sendJson(`/api/hr/leaves/${row.id}`, "DELETE");
-      toast.success("Leave request deleted");
+      await sendJson(`/api/hr/leaves/${row.id}/withdraw`, "POST");
+      toast.success("Request withdrawn");
       refresh();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not delete the leave request");
+      toast.error(err instanceof Error ? err.message : "Could not withdraw the request");
     }
   };
 
@@ -326,14 +336,13 @@ export default function LeaveManagement() {
               options={options}
               myEmployeeId={options?.myEmployeeId ?? null}
               canEdit={can("hr_leave.edit")}
-              canDelete={can("hr_leave.delete")}
               canApprove={can("hr_leave.approve")}
               isAdmin={isAdmin}
               onEdit={(row) => {
                 setEditing(row);
                 setRequestOpen(true);
               }}
-              onDelete={(row) => void removeRequest(row)}
+              onWithdraw={(row) => void withdrawRequest(row)}
               onDecide={(row, action) => setDecision({ row, action })}
             />
           )}
@@ -395,7 +404,6 @@ export default function LeaveManagement() {
             void refreshOptions();
             refresh();
           }}
-          canDelete={can("hr_leave.delete")}
         />
       )}
 
