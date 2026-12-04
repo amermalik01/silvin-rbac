@@ -63,6 +63,8 @@ export interface LeaveRequest {
   decided_at: string | null;
   decision_note: string | null;
   created_at: string;
+  /** Files attached as proof (sick note, etc.). */
+  attachment_count: number;
 }
 
 export interface LeaveEmployeeOption {

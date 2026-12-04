@@ -82,7 +82,11 @@ const REQUEST_SELECT = `
     u.name AS decided_by_name,
     r.decided_at,
     r.decision_note,
-    r.created_at
+    r.created_at,
+    (
+      SELECT count(*)::int FROM attachments x
+      WHERE x.company_id = r.company_id AND x.module = 'leave' AND x.record_id = r.id
+    ) AS attachment_count
   FROM hr_leave_requests r
   INNER JOIN employees e ON e.id = r.employee_id AND e.company_id = r.company_id
   INNER JOIN hr_leave_types t ON t.id = r.leave_type_id

@@ -9,7 +9,8 @@ export interface ClientAccess {
   permissions: Set<string>;
 }
 
-const OPEN_PATHS = new Set(["/", "/dashboard"]);
+// Open to everyone signed in. My Profile is self-service: own details, check-in and leave.
+const OPEN_PATHS = new Set(["/", "/dashboard", "/profile"]);
 
 const ROUTE_RULES: Record<string, RouteRequirement> = {
   "/finance/chart-of-accounts": "finance.view",

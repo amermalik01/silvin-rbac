@@ -2,10 +2,10 @@
 
 import { createUploadthing, type FileRouter } from "uploadthing/next";
 import { UploadThingError } from "uploadthing/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
-import { pool } from "@/lib/db";
 import { z } from "zod";
+
+import { AttachmentError, authorizeAttachment } from "@/lib/services/attachments/attachment-access";
+import { AttachmentService } from "@/lib/services/attachments/attachment.service";
 
 const f = createUploadthing();
 
@@ -27,59 +27,50 @@ export const OurFileRouter = {
   })
     .input(
       z.object({
-        module: z.string().min(1).max(100),
-        recordId: z.string().min(1).max(200),
+        module: z.string().min(1).max(50),
+        recordId: z.guid(),
         folder: z.string().max(100).optional().default("General"),
       }),
     )
     .middleware(async ({ input }) => {
-      const session = await getServerSession(authOptions);
-      if (!session?.user?.company_id) {
-        throw new UploadThingError("Unauthorized access to company tenant");
-      }
+      // Who may add files is decided per module (permissions, record scope, record still open).
+      try {
+        const ctx = await authorizeAttachment(input.module, input.recordId, "upload");
 
-      return {
-        companyId: session.user.company_id,
-        userId: session.user.id,
-        module: input.module,
-        recordId: input.recordId,
-        folder: input.folder,
-      };
+        return {
+          companyId: ctx.companyId,
+          userId: ctx.userId,
+          module: input.module,
+          recordId: input.recordId,
+          folder: input.folder,
+        };
+      } catch (err) {
+        if (err instanceof AttachmentError) throw new UploadThingError(err.message);
+        throw err;
+      }
     })
     .onUploadComplete(async ({ metadata, file }) => {
-      // Auto-insert record into PostgreSQL upon successful UploadThing upload
       const fileUrl = file.ufsUrl ?? file.url;
 
       try {
-        const result = await pool.query(
-          `INSERT INTO attachments (company_id, module, record_id, folder, file_name, file_key, file_path, file_size, mime_type, uploaded_by)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-            RETURNING id, folder, file_name, file_key, file_path, file_size, mime_type, created_at`,
-          [
-            metadata.companyId,
-            metadata.module,
-            metadata.recordId,
-            metadata.folder || "General",
-            file.name,
-            file.key,
-            fileUrl,
-            file.size,
-            file.type,
-            metadata.userId,
-          ],
+        const attachmentId = await AttachmentService.add(
+          { userId: metadata.userId, companyId: metadata.companyId, scope: "own", isAdmin: false },
+          {
+            module: metadata.module,
+            recordId: metadata.recordId,
+            folder: metadata.folder || "General",
+            fileName: file.name,
+            fileKey: file.key,
+            filePath: fileUrl,
+            fileSize: file.size,
+            mimeType: file.type,
+          },
         );
-        console.log("Attachment saved:", result.rows[0]);
 
-        return {
-          attachmentId: result.rows[0].id,
-          fileKey: file.key,
-          fileUrl,
-        };
+        return { attachmentId, fileKey: file.key, fileUrl };
       } catch (error) {
         console.error("Failed to save attachment:", error);
-        throw new UploadThingError(
-          "File uploaded but attachment record could not be saved",
-        );
+        throw new UploadThingError("File uploaded but attachment record could not be saved");
       }
     }),
 } satisfies FileRouter;

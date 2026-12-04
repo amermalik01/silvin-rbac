@@ -116,3 +116,41 @@ export interface AttendanceOptions {
   myEmployeeId: string | null;
   me: MyAttendanceDay | null;
 }
+
+export const ATTENDANCE_REQUEST_STATUSES = ["pending", "approved", "rejected", "cancelled"] as const;
+export type AttendanceRequestStatus = (typeof ATTENDANCE_REQUEST_STATUSES)[number];
+
+/** Someone asking HR to fix a day on their attendance. */
+export interface AttendanceChangeRequest {
+  id: string;
+  request_no: string;
+  employee_id: string;
+  employee_name: string;
+  employee_code: string | null;
+  department_name: string | null;
+  attendance_date: string;
+  requested_status: "present" | "half_day";
+  requested_check_in: string;
+  requested_check_out: string | null;
+  /** What the day showed when they asked; null when nothing was recorded. */
+  original_status: AttendanceStatus | null;
+  original_check_in: string | null;
+  original_check_out: string | null;
+  reason: string;
+  status: AttendanceRequestStatus;
+  decided_by_name: string | null;
+  decided_at: string | null;
+  decision_note: string | null;
+  created_at: string;
+}
+
+/** One of my days, with everything My Profile shows about it. */
+export interface MyAttendanceDayDetail {
+  date: string;
+  today: string;
+  is_working_day: boolean;
+  record: AttendanceRecord | null;
+  leave: DayLeave | null;
+  /** Latest change request for the day, if any. */
+  request: AttendanceChangeRequest | null;
+}

@@ -5,6 +5,8 @@
 import React, { useEffect, useState, useCallback, useMemo } from "react";
 import { UploadDropzone } from "@/lib/uploadthing";
 import { Icon } from "@iconify/react";
+import { toast } from "sonner";
+
 import AttachmentFolderManager from "./AttachmentFolderManager";
 
 export type AttachmentFolder =
@@ -34,6 +36,20 @@ type Props = {
   recordId: string;
   readonly?: boolean;
   onRequestEdit?: () => void;
+  /** Folder cards and the "save to folder" picker. Off for simple lists such as leave proof. */
+  showFolders?: boolean;
+  /** Folder add / rename / delete. Needs the folder write API for the module. */
+  manageFolders?: boolean;
+  /** Delete button per file. Off unless the module allows removing files. */
+  allowDelete?: boolean;
+  /** Heading shown above the files. */
+  title?: string;
+  /** Text when there are no files yet. */
+  emptyText?: string;
+  /** Upload box text under the button. */
+  uploadHint?: string;
+  /** Told when files are added, e.g. so a list can refresh its paperclip count. */
+  onChanged?: () => void;
 };
 
 /** Modules whose records are parties (share the "parties" folder set). */
@@ -102,6 +118,13 @@ export default function AttachmentsTab({
   recordId,
   readonly = false,
   onRequestEdit,
+  showFolders = true,
+  manageFolders = false,
+  allowDelete = false,
+  title = "Attachments",
+  emptyText,
+  uploadHint = "Drag & drop files here or click to browse • PDF, Excel, Word, Images (max 10 MB)",
+  onChanged,
 }: Props) {
   const [files, setFiles] = useState<Attachment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -202,7 +225,8 @@ export default function AttachmentsTab({
       const res = await fetch(`/api/attachments?${params.toString()}`);
 
       if (!res.ok) {
-        throw new Error("Failed to load attachments");
+        const body = (await res.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(body?.error || "Failed to load attachments");
       }
 
       const data = await res.json();
@@ -337,7 +361,7 @@ export default function AttachmentsTab({
               className="text-emerald-800 text-3xl"
             />
             <h3 className="text-sm font-semibold text-black dark:text-slate-100">
-              Attachments
+              {title}
             </h3>
             <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200/70 dark:border-emerald-800/60 tabular-nums">
               {files.length} {files.length === 1 ? "file" : "files"}
@@ -345,7 +369,7 @@ export default function AttachmentsTab({
           </div>
 
           <div className="flex items-center gap-3">
-          {!readonly && (
+          {!readonly && showFolders && manageFolders && (
             <button
               type="button"
               onClick={() => setManageOpen(true)}
@@ -371,6 +395,7 @@ export default function AttachmentsTab({
         </div>
 
         {/* Folder Cards Strip */}
+        {showFolders && (
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
           {displayFolders.map((folderName) => {
             const count = folderCounts[folderName.toLowerCase()] || 0;
@@ -414,6 +439,7 @@ export default function AttachmentsTab({
             );
           })}
         </div>
+        )}
 
         {/* Upload Zone Card */}
         {!readonly && (
@@ -436,6 +462,7 @@ export default function AttachmentsTab({
                 setUploading(false);
                 setUploadComplete(true);
                 loadFiles();
+                onChanged?.();
                 window.setTimeout(() => {
                   setUploadComplete(false);
                 }, 2500);
@@ -443,7 +470,7 @@ export default function AttachmentsTab({
               onUploadError={(error: Error) => {
                 setUploading(false);
                 setUploadComplete(false);
-                console.error(`Upload error: ${error.message}`);
+                toast.error(error.message || "Could not upload the file");
               }}
               appearance={{
                 container: "w-full border-0 bg-transparent p-0 gap-2",
@@ -481,13 +508,13 @@ export default function AttachmentsTab({
                   : uploadComplete
                     ? "Upload Complete"
                     : "Upload Files",
-                allowedContent:
-                  "Drag & drop files here or click to browse • PDF, Excel, Word, Images (max 10 MB)",
+                allowedContent: uploadHint,
                 button: uploading ? "Uploading..." : "Upload Files",
               }}
             />
 
             {/* Save to Folder Selector Bar */}
+            {showFolders && (
             <div className="mt-4 pt-3.5 border-t border-slate-200/70 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 flex-1 max-w-sm">
                 <label className="text-sm font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">
@@ -526,6 +553,7 @@ export default function AttachmentsTab({
                 </span>
               </div>
             </div>
+            )}
           </div>
         )}
 
@@ -547,7 +575,7 @@ export default function AttachmentsTab({
             <div className="text-center py-10 border border-dashed rounded-xl border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-[#11161D]/50 text-slate-400 text-sm">
               {activeFolderFilter
                 ? `No attachments found in "${activeFolderFilter}".`
-                : "No active asset attachments verified for this record link."}
+                : (emptyText ?? "No attachments on this record yet.")}
             </div>
           ) : (
             visibleFiles.map((item) => {
@@ -581,9 +609,11 @@ export default function AttachmentsTab({
                           >
                             {item.file_name}
                           </p>
-                          <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-black dark:text-slate-300 border border-slate-200/70 dark:border-slate-700">
-                            {folderLabel}
-                          </span>
+                          {showFolders && (
+                            <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-black dark:text-slate-300 border border-slate-200/70 dark:border-slate-700">
+                              {folderLabel}
+                            </span>
+                          )}
                         </div>
 
                         <p className="text-[11px] text-black dark:text-slate-400 truncate mt-0.5 tabular-nums">
@@ -615,7 +645,7 @@ export default function AttachmentsTab({
                         </a>
                       )}
 
-                      {!readonly && item.id && (
+                      {!readonly && allowDelete && item.id && (
                         <button
                           type="button"
                           onClick={() => handleDeleteClick(item)}

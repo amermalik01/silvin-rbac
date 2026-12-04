@@ -71,7 +71,7 @@ const RECORD_SELECT = `
   LEFT JOIN users u ON u.id = COALESCE(a.updated_by, a.created_by)
 `;
 
-type Rules = { hours: LeaveSettings; settings: AttendanceSettings; today: string; now: string };
+export type Rules = { hours: LeaveSettings; settings: AttendanceSettings; today: string; now: string };
 
 function scopeDeniedMessage(scope: ActorScope): string {
   if (scope.kind === "department") return "You can only manage attendance for people in your department.";
@@ -88,7 +88,7 @@ function longDate(date: string): string {
   });
 }
 
-async function loadRules(companyId: string, client?: PoolClient): Promise<Rules> {
+export async function loadRules(companyId: string, client?: PoolClient): Promise<Rules> {
   const [hours, settings] = await Promise.all([
     LeaveSettingsService.get(companyId, client),
     AttendanceSettingsService.get(companyId, client),
@@ -230,7 +230,7 @@ async function lockEmployee(
 }
 
 /** Approved full-day leave on that day (days off only when the request counted them), or null. */
-async function fullDayLeaveOn(
+export async function fullDayLeaveOn(
   client: PoolClient,
   companyId: string,
   employeeId: string,
@@ -316,7 +316,7 @@ async function findRecord(
   return row;
 }
 
-type Times = { status: AttendanceStatus; check_in: string | null; check_out: string | null; break_minutes: number };
+export type Times = { status: AttendanceStatus; check_in: string | null; check_out: string | null; break_minutes: number };
 
 function normalise(times: Times): Times {
   return cameIn(times.status)
@@ -891,4 +891,34 @@ export class AttendanceService {
       return live.id;
     });
   }
+}
+
+/**
+ * Writes one person's day as given (used when HR approves an attendance change request).
+ * Same rules as marking by hand: not in the future, not over approved full-day leave.
+ * Brings back a voided mark rather than adding a second row for the day.
+ */
+export async function writeAttendanceDay(
+  client: PoolClient,
+  ctx: AuthContext,
+  scope: ActorScope,
+  employeeId: string,
+  date: string,
+  times: Times,
+  remark: string,
+): Promise<string> {
+  const rules = await loadRules(ctx.companyId, client);
+  const name = await lockEmployee(client, ctx.companyId, scope, employeeId);
+
+  assertDateAllowed(date, times.status, rules.today);
+  await assertNotOnLeave(client, ctx.companyId, employeeId, date, times.status, rules, `${name} is`);
+
+  const existing = await existingFor(client, ctx.companyId, employeeId, date);
+
+  if (existing) {
+    await updateTimes(client, ctx, existing.id, times, remark, rules);
+    return existing.id;
+  }
+
+  return insertRecord(client, ctx, employeeId, date, times, remark, "manual", rules);
 }

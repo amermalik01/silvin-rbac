@@ -9,6 +9,8 @@ import { format, parseISO } from "date-fns";
 import { DEFAULT_LEAVE_SETTINGS, formatLeaveDays } from "@/lib/hr/leave-days";
 import type { LeaveOptions, LeaveRequest, LeaveStatus } from "@/types/hr/leave";
 
+import AttachmentLinks from "@/app/components/shared/AttachmentLinks";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Hint } from "@/components/ui/hint";
 import type { LeaveDecision } from "./LeaveDecisionDialog";
 import {
@@ -97,6 +99,7 @@ export default function LeaveRequestsTab({
   onDecide,
 }: Props) {
   const [searchInput, setSearchInput] = useState(filters.search);
+  const [proofFor, setProofFor] = useState<LeaveRequest | null>(null);
   const settings = options?.settings ?? DEFAULT_LEAVE_SETTINGS;
   const set = (patch: Partial<RequestFilters>) =>
     onFiltersChange({ ...filters, ...patch });
@@ -312,6 +315,16 @@ export default function LeaveRequestsTab({
                           </div>
                         </Hint>
                       )}
+                      {row.attachment_count > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setProofFor(row)}
+                          className="mt-1 inline-flex items-center gap-1 rounded text-xs font-medium text-emerald-800 hover:underline dark:text-emerald-300"
+                        >
+                          <Icon icon="tabler:paperclip" />
+                          {row.attachment_count} {row.attachment_count === 1 ? "file" : "files"} attached
+                        </button>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-right font-semibold tabular-nums text-slate-900 dark:text-slate-100">
                       {formatLeaveDays(row.total_days)}
@@ -392,6 +405,21 @@ export default function LeaveRequestsTab({
             </tbody>
           </table>
         </div>
+      )}
+
+      {proofFor && (
+        <Dialog open onOpenChange={(next) => !next && setProofFor(null)}>
+          <DialogContent className="max-w-md">
+            <DialogTitle className="flex items-center gap-2 text-lg font-bold text-slate-900 dark:text-slate-100">
+              <Icon icon="tabler:paperclip" className="text-2xl text-emerald-700" />
+              Proof for {proofFor.leave_no}
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500">
+              {proofFor.employee_name} · {proofFor.leave_type_name} · {formatLeaveRange(proofFor.start_date, proofFor.end_date)}
+            </DialogDescription>
+            <AttachmentLinks module="leave" recordId={proofFor.id} title="Files" />
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

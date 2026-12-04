@@ -2,7 +2,7 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useParams } from "next/navigation";
 import { Icon } from "@iconify/react";
 import { format, parseISO } from "date-fns";
@@ -11,19 +11,19 @@ import { toast } from "sonner";
 
 import Breadcrumbs from "@/app/components/layout/shared/breadcrumb/BreadcrumbComp";
 import { Hint } from "@/components/ui/hint";
-import { formatClock, timeToMinutes } from "@/lib/hr/leave-days";
+import { formatClock } from "@/lib/hr/leave-days";
 import { usePermissions } from "@/lib/hooks/usePermissions";
 import { useUndoRedo } from "@/lib/hooks/useUndoRedo";
 import { UndoRedoButtons } from "@/components/ui/undo-redo";
 import type {
   AttendanceBulkResult,
+  AttendanceChangeRequest,
   AttendanceDay,
   AttendanceDayRow,
   AttendanceMonth,
   AttendanceOptions,
   AttendanceRecord,
   AttendanceStatus,
-  MyAttendanceDay,
   AttendanceVersion,
 } from "@/types/hr/attendance";
 
@@ -31,10 +31,12 @@ import { cardClass, fetchData, primaryButtonClass, secondaryButtonClass, sendJso
 import AttendanceDayTab from "./AttendanceDayTab";
 import AttendanceDialog from "./AttendanceDialog";
 import AttendanceMonthTab from "./AttendanceMonthTab";
+import AttendanceRequestsTab from "./AttendanceRequestsTab";
 import AttendanceSettingsDialog from "./AttendanceSettingsDialog";
-import { STATE_STYLES, dayState, duration, leaveLabel, shiftDate, shiftMonth } from "./attendanceUi";
+import MyDayCard from "./MyDayCard";
+import { STATE_STYLES, dayState, duration, shiftDate, shiftMonth } from "./attendanceUi";
 
-type Tab = "day" | "month";
+type Tab = "day" | "month" | "requests";
 
 type Snapshot = Pick<AttendanceRecord, "status" | "check_in" | "check_out" | "break_minutes"> & { remarks: string };
 
@@ -55,93 +57,9 @@ type DialogState =
 const stepButton =
   "flex h-full w-9 items-center justify-center text-slate-500 hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-30 dark:hover:bg-slate-800";
 
-function MyDayCard({
-  me,
-  options,
-  onClock,
-  clocking,
-}: {
-  me: MyAttendanceDay;
-  options: AttendanceOptions;
-  onClock: (action: "in" | "out") => void;
-  clocking: boolean;
-}) {
-  const r = me.record;
-  // Server "now" when the page loaded, moved on by the browser clock so the timer ticks.
-  const [loadedAt] = useState(() => Date.now());
-  const [tick, setTick] = useState(() => Date.now());
-
-  useEffect(() => {
-    const id = window.setInterval(() => setTick(Date.now()), 30_000);
-    return () => window.clearInterval(id);
-  }, []);
-
-  const nowMinutes = timeToMinutes(options.now) + Math.floor((tick - loadedAt) / 60_000);
-  const sinceIn = r?.check_in && !r.check_out ? Math.max(0, nowMinutes - timeToMinutes(r.check_in)) : 0;
-  const first = me.name.split(/\s+/)[0];
-
-  let title = `Good to see you, ${first}`;
-  let detail = `Your day starts at ${formatClock(options.workHours.work_start)}.`;
-  let action: "in" | "out" | null = "in";
-
-  if (r?.check_in && !r.check_out) {
-    title = `You're checked in, ${first}`;
-    detail = `Since ${formatClock(r.check_in)} · ${duration(sinceIn)} so far${r.late_minutes ? ` · ${duration(r.late_minutes)} late` : ""}`;
-    action = "out";
-  } else if (r?.check_out) {
-    title = `All done for today, ${first}`;
-    detail = `${formatClock(r.check_in ?? "00:00")} – ${formatClock(r.check_out)} · worked ${duration(r.worked_minutes)}`;
-    action = null;
-  } else if (r) {
-    title = `Today: ${STATE_STYLES[r.status].label}`;
-    detail = "HR has already recorded your day.";
-    action = null;
-  } else if (me.leave && me.leave.duration_type === "full") {
-    title = `Enjoy your day off, ${first}`;
-    detail = `You're on ${leaveLabel(me.leave)} today.`;
-    action = null;
-  }
-
-  return (
-    <section className={`${cardClass} flex flex-col gap-3 overflow-hidden p-4 sm:flex-row sm:items-center`}>
-      <span
-        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${
-          action === "out"
-            ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300"
-            : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
-        }`}
-      >
-        <Icon icon={action === "out" ? "tabler:clock-play" : action === "in" ? "tabler:fingerprint" : "tabler:circle-check"} className="text-2xl" />
-      </span>
-      <div className="min-w-0 flex-1">
-        <div className="text-base font-bold text-slate-900 dark:text-slate-100">{title}</div>
-        <div className="text-sm text-slate-500">{detail}</div>
-      </div>
-      {action && (
-        <button
-          type="button"
-          disabled={clocking}
-          onClick={() => onClock(action)}
-          className={
-            action === "in"
-              ? `${primaryButtonClass} h-11 px-6`
-              : "inline-flex h-11 items-center justify-center gap-1.5 rounded-lg bg-rose-600 px-6 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-rose-700 disabled:opacity-50"
-          }
-        >
-          <Icon
-            icon={clocking ? "tabler:loader-2" : action === "in" ? "tabler:login-2" : "tabler:logout-2"}
-            className={`text-lg ${clocking ? "animate-spin" : ""}`}
-          />
-          {action === "in" ? "Check in" : "Check out"}
-        </button>
-      )}
-    </section>
-  );
-}
-
 export default function AttendanceManagement() {
   const { slug } = useParams<{ slug: string }>();
-  const { can } = usePermissions();
+  const { can, isAdmin } = usePermissions();
 
   const [tab, setTab] = useState<Tab>("day");
   const [pickedDate, setPickedDate] = useState<string | null>(null);
@@ -180,6 +98,17 @@ export default function AttendanceManagement() {
     ([url]: [string, number]) => fetchData<AttendanceMonth>(url),
     { keepPreviousData: true },
   );
+
+  const {
+    data: changeRequests,
+    isLoading: requestsLoading,
+    error: requestsError,
+  } = useSWR<AttendanceChangeRequest[], Error>(
+    ["/api/hr/attendance/requests", refreshKey],
+    ([url]: [string, number]) => fetchData<AttendanceChangeRequest[]>(url),
+    { keepPreviousData: true },
+  );
+  const waitingRequests = changeRequests?.filter((r) => r.status === "pending").length ?? 0;
 
   const refresh = () => setRefreshKey((k) => k + 1);
 
@@ -392,6 +321,7 @@ export default function AttendanceManagement() {
               [
                 { key: "day", label: "Daily register", icon: "tabler:list-check" },
                 { key: "month", label: "Monthly sheet", icon: "tabler:calendar-month" },
+                { key: "requests", label: "Change requests", icon: "tabler:clock-edit" },
               ] as const
             ).map((t) => (
               <button
@@ -409,11 +339,16 @@ export default function AttendanceManagement() {
               >
                 <Icon icon={t.icon} className="text-lg" />
                 {t.label}
+                {t.key === "requests" && waitingRequests > 0 && (
+                  <span className="rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                    {waitingRequests}
+                  </span>
+                )}
               </button>
             ))}
           </div>
 
-          <div className="flex items-center gap-2 pb-2.5">
+          <div className={`flex items-center gap-2 pb-2.5 ${tab === "requests" ? "hidden" : ""}`}>
             {tab === "day" && date !== today && (
               <button
                 type="button"
@@ -469,7 +404,17 @@ export default function AttendanceManagement() {
           </div>
         )}
 
-        {tab === "day" ? (
+        {tab === "requests" ? (
+          <AttendanceRequestsTab
+            rows={changeRequests}
+            loading={requestsLoading}
+            error={requestsError?.message ?? null}
+            canApprove={can("hr_attendance.approve")}
+            myEmployeeId={options?.myEmployeeId ?? null}
+            isAdmin={isAdmin}
+            onDecided={refresh}
+          />
+        ) : tab === "day" ? (
           <AttendanceDayTab
             key={date}
             day={day}

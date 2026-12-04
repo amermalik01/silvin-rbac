@@ -7,6 +7,8 @@ import { Icon } from "@iconify/react";
 import { format, parseISO } from "date-fns";
 import { toast } from "sonner";
 
+import AttachmentPicker, { useAttachmentUpload } from "@/app/components/shared/AttachmentPicker";
+import AttachmentsTab from "@/app/components/shared/AttachmentsTab";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -42,6 +44,8 @@ type Props = {
   balances: EmployeeLeaveBalance[];
   /** Existing request to change; null to create one. */
   editing: LeaveRequest | null;
+  /** Where requests are saved. My Profile uses the self-service API. */
+  apiBase?: string;
 };
 
 type OffDayMode = "none" | "all" | "pick";
@@ -90,7 +94,15 @@ function StepTitle({ n, title, hint }: { n: number; title: string; hint?: string
   );
 }
 
-export default function LeaveRequestDialog({ open, onClose, onSaved, options, balances, editing }: Props) {
+export default function LeaveRequestDialog({
+  open,
+  onClose,
+  onSaved,
+  options,
+  balances,
+  editing,
+  apiBase = "/api/hr/leaves",
+}: Props) {
   const employees = options?.employees ?? [];
   const leaveTypes = options?.leaveTypes ?? [];
 
@@ -117,8 +129,10 @@ export default function LeaveRequestDialog({ open, onClose, onSaved, options, ba
   });
   const [pickedOffDays, setPickedOffDays] = useState<string[]>(editing?.counted_off_days ?? []);
   const [reason, setReason] = useState(editing?.reason ?? "");
+  const [proof, setProof] = useState<File[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const { upload } = useAttachmentUpload();
 
   const isFull = duration === "full";
   const lastDate = isFull ? endDate : startDate;
@@ -202,12 +216,26 @@ export default function LeaveRequestDialog({ open, onClose, onSaved, options, ba
         reason,
       };
 
-      if (editing) {
-        await sendJson(`/api/hr/leaves/${editing.id}`, "PUT", payload);
-        toast.success("Leave request updated");
+      const saved = editing
+        ? await sendJson<LeaveRequest>(`${apiBase}/${editing.id}`, "PUT", payload)
+        : await sendJson<LeaveRequest>(apiBase, "POST", payload);
+
+      let uploadFailed = false;
+      if (proof.length) {
+        try {
+          await upload("leave", saved.id, proof);
+        } catch {
+          uploadFailed = true;
+        }
+      }
+
+      if (uploadFailed) {
+        toast.warning(
+          `${editing ? "Leave request updated" : "Leave request sent"}, but the proof didn't upload. Open the request to add it again.`,
+        );
       } else {
-        await sendJson("/api/hr/leaves", "POST", payload);
-        toast.success("Leave request sent for approval");
+        const files = proof.length ? ` with ${proof.length} file${proof.length === 1 ? "" : "s"}` : "";
+        toast.success(editing ? `Leave request updated${files}` : `Leave request sent for approval${files}`);
       }
 
       onSaved();
@@ -228,7 +256,7 @@ export default function LeaveRequestDialog({ open, onClose, onSaved, options, ba
             {editing ? `Change leave request ${editing.leave_no}` : "Request leave"}
           </DialogTitle>
           <DialogDescription className="mt-0.5 text-xs text-slate-500">
-            Fill in the four steps below. Days off aren&apos;t counted unless you choose to.
+            Fill in the steps below. Days off aren&apos;t counted unless you choose to.
           </DialogDescription>
         </div>
 
@@ -574,6 +602,24 @@ export default function LeaveRequestDialog({ open, onClose, onSaved, options, ba
               placeholder="e.g. Family holiday, doctor's appointment…"
               className={`${inputClass} h-auto py-2`}
             />
+          </section>
+
+          {/* 5. PROOF */}
+          <section>
+            <StepTitle n={5} title="Proof" hint="Optional · e.g. a sick note or a document for compensatory leave" />
+            {editing && (
+              <div className="mb-3">
+                <AttachmentsTab
+                  module="leave"
+                  recordId={editing.id}
+                  readonly
+                  showFolders={false}
+                  title="Already attached"
+                  emptyText="Nothing attached yet."
+                />
+              </div>
+            )}
+            <AttachmentPicker files={proof} onChange={setProof} disabled={saving} />
           </section>
 
           {error && (

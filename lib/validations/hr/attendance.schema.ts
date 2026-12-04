@@ -123,3 +123,33 @@ export type AttendanceBulkInput = z.infer<typeof attendanceBulkSchema>;
 export type AttendanceClockInput = z.infer<typeof attendanceClockSchema>;
 export type AttendanceSettingsInput = z.infer<typeof attendanceSettingsSchema>;
 export type AttendanceFilter = z.infer<typeof attendanceFilterSchema>;
+
+/** Someone asks HR to fix a day: they came in (full or half day) at these times. */
+export const attendanceChangeRequestSchema = z
+  .object({
+    attendance_date: isoDate,
+    requested_status: z.enum(["present", "half_day"], "Choose full day or half day"),
+    requested_check_in: clock,
+    requested_check_out: clock.nullable().optional().default(null),
+    reason: z.string().trim().min(3, "Tell HR what happened").max(500),
+  })
+  .superRefine((v, ctx) => {
+    if (v.requested_check_out && v.requested_check_out <= v.requested_check_in) {
+      ctx.addIssue({ code: "custom", message: "Check-out has to be after check-in", path: ["requested_check_out"] });
+    }
+  });
+
+export const attendanceRequestDecisionSchema = z.object({
+  action: z.enum(["approve", "reject"], "Choose approve or reject"),
+  note: z.string().trim().max(500).optional().default(""),
+});
+
+export const attendanceRequestFilterSchema = z.object({
+  status: z.enum(["pending", "approved", "rejected", "cancelled"]).optional(),
+  from: isoDate.optional(),
+  to: isoDate.optional(),
+});
+
+export type AttendanceChangeRequestInput = z.infer<typeof attendanceChangeRequestSchema>;
+export type AttendanceRequestDecisionInput = z.infer<typeof attendanceRequestDecisionSchema>;
+export type AttendanceRequestFilter = z.infer<typeof attendanceRequestFilterSchema>;

@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Icon } from "@iconify/react";
 import { toast } from "sonner";
 
+import AttachmentLinks from "@/app/components/shared/AttachmentLinks";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { format, parseISO } from "date-fns";
 
@@ -125,6 +126,10 @@ export default function LeaveDecisionDialog({ request, settings, decision, onClo
           )}
           {request.reason && <p className="mt-2 text-xs italic text-slate-500">“{request.reason}”</p>}
         </div>
+
+        {request.attachment_count > 0 && (
+          <AttachmentLinks module="leave" recordId={request.id} title="Proof attached" />
+        )}
 
         <textarea
           value={note}
