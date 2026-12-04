@@ -37,9 +37,13 @@ type Props = {
   emptyText?: string;
 };
 
+/** SWR key for one record's file list; refreshed after uploads so open lists update straight away. */
+export const attachmentsKey = (module: string, recordId: string) =>
+  `/api/attachments?module=${encodeURIComponent(module)}&record_id=${encodeURIComponent(recordId)}`;
+
 export default function AttachmentLinks({ module, recordId, title = "Attachments", emptyText = "No files attached." }: Props) {
   const { data, error, isLoading } = useSWR<AttachmentRecord[], Error>(
-    `/api/attachments?module=${encodeURIComponent(module)}&record_id=${encodeURIComponent(recordId)}`,
+    attachmentsKey(module, recordId),
     loadAttachments,
   );
 

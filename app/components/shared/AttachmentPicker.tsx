@@ -6,7 +6,9 @@
 
 import { useRef, useState } from "react";
 import { Icon } from "@iconify/react";
+import { mutate } from "swr";
 
+import { attachmentsKey } from "@/app/components/shared/AttachmentLinks";
 import { useUploadThing } from "@/lib/uploadthing";
 
 const ACCEPT = "image/*,application/pdf,.doc,.docx,.xls,.xlsx,.txt";
@@ -148,6 +150,9 @@ export function useAttachmentUpload() {
     } finally {
       window.clearTimeout(timer);
     }
+
+    // Any file list already shown for this record picks up the new files.
+    await mutate(attachmentsKey(module, recordId));
   };
 
   return { upload, isUploading };
