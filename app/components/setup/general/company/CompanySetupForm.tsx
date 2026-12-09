@@ -14,6 +14,7 @@ import FinancialSettingsTab from "./tabs/FinancialSettingsTab";
 import CurrencyTab from "./tabs/CurrencyTab";
 import SequenceList from "./tabs/SequenceList";
 import PasswordSettingsTab from "./tabs/PasswordSettingsTab";
+import CompanyEmailsTab from "./emails/CompanyEmailsTab";
 
 export interface CompanyProfile {
   name: string;
@@ -92,9 +93,9 @@ const tabs: {
   },
   {
     id: "virtual-emails",
-    label: "Virtual Emails",
+    label: "Emails",
     icon: "solar:letter-linear",
-    description: "Configure virtual email addresses for your company.",
+    description: "Your sales, purchases and accounts email addresses, and how quotes, orders and invoices look when emailed.",
   },
 ];
 
@@ -340,25 +341,7 @@ export default function CompanySetupForm() {
           <PasswordSettingsTab />
         )}
 
-        {activeTab === "virtual-emails" && (
-          <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-12 text-center dark:border-slate-800 dark:bg-slate-950/30">
-            <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-              <Icon
-                icon="solar:letter-linear"
-                width={20}
-                height={20}
-              />
-            </div>
-
-            <h4 className="mt-3 text-sm font-semibold text-slate-700 dark:text-slate-200">
-              Virtual Emails
-            </h4>
-
-            <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
-              Virtual Emails configuration panel.
-            </p>
-          </div>
-        )}
+        {activeTab === "virtual-emails" && <CompanyEmailsTab />}
       </div>
     </div>
   );

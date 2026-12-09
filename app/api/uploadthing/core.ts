@@ -4,7 +4,10 @@ import { createUploadthing, type FileRouter } from "uploadthing/next";
 import { UploadThingError } from "uploadthing/server";
 import { z } from "zod";
 
+import { TEMPLATE_INFO } from "@/lib/email/defaults";
+import { authorize } from "@/lib/auth/authorize";
 import { AttachmentError, authorizeAttachment } from "@/lib/services/attachments/attachment-access";
+import { EMAIL_TEMPLATE_KEYS } from "@/types/email";
 import { AttachmentService } from "@/lib/services/attachments/attachment.service";
 
 const f = createUploadthing();
@@ -73,6 +76,32 @@ export const OurFileRouter = {
         throw new UploadThingError("File uploaded but attachment record could not be saved");
       }
     }),
+
+  // Extra files added to an email (price list, terms…). They are not saved on the record:
+  // the link is only used to attach the file when the email goes out.
+  emailAttachment: f({
+    pdf: { maxFileSize: "16MB", maxFileCount: 5 },
+    image: { maxFileSize: "8MB", maxFileCount: 5 },
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": { maxFileSize: "16MB", maxFileCount: 5 },
+    "application/vnd.ms-excel": { maxFileSize: "16MB", maxFileCount: 5 },
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": { maxFileSize: "16MB", maxFileCount: 5 },
+    "application/msword": { maxFileSize: "16MB", maxFileCount: 5 },
+    "text/plain": { maxFileSize: "2MB", maxFileCount: 5 },
+    "text/csv": { maxFileSize: "4MB", maxFileCount: 5 },
+  })
+    .input(z.object({ template_key: z.enum(EMAIL_TEMPLATE_KEYS) }))
+    .middleware(async ({ input }) => {
+      // The same people who may email this kind of document.
+      const access = await authorize(TEMPLATE_INFO[input.template_key].permission);
+      if (!access.ok) throw new UploadThingError("You don't have permission to email this document");
+      return { companyId: access.ctx.companyId, userId: access.ctx.userId };
+    })
+    .onUploadComplete(async ({ file }) => ({
+      url: file.ufsUrl ?? file.url,
+      name: file.name,
+      size: file.size,
+      type: file.type,
+    })),
 } satisfies FileRouter;
 
 export type OurFileRouter = typeof OurFileRouter;
