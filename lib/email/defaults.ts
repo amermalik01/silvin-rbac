@@ -127,7 +127,7 @@ export const PLACEHOLDERS: { key: string; label: string; hint: string }[] = [
 
 /** Fills {{placeholders}}; unknown or empty ones become a dash so nothing looks broken. */
 export function fillPlaceholders(text: string, values: Record<string, string>): string {
-  return text.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, key: string) => {
+  return text.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (_, key: string) => {
     const value = values[key];
     return value && value.trim() ? value : "–";
   });

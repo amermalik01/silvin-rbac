@@ -11,7 +11,7 @@ import { toast } from "sonner";
 
 import { inputClass, primaryButtonClass, secondaryButtonClass, sendJson } from "@/app/components/hr/leaves/leaveUi";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import type { EmailExtraFile, EmailPreview, EmailTemplateKey } from "@/types/email";
+import type { EmailExtraFile, EmailPreview, EmailSource, EmailTemplateKey } from "@/types/email";
 
 import EmailFilesField from "./EmailFilesField";
 import EmailPreviewFrame from "./EmailPreviewFrame";
@@ -19,6 +19,8 @@ import EmailPreviewFrame from "./EmailPreviewFrame";
 type Props = {
   templateKey: EmailTemplateKey;
   recordId: string;
+  /** "prospect_offer" when recordId is a prospect's price offer (sent as a sales quote). */
+  source?: EmailSource;
   /** e.g. "Sales order SO0044", for the title. */
   title: string;
   onClose: () => void;
@@ -34,7 +36,7 @@ function splitEmails(value: string): string[] {
     .filter(Boolean);
 }
 
-export default function SendDocumentEmailDialog({ templateKey, recordId, title, onClose, onSent }: Props) {
+export default function SendDocumentEmailDialog({ templateKey, recordId, source = "document", title, onClose, onSent }: Props) {
   const [preview, setPreview] = useState<EmailPreview>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -59,6 +61,7 @@ export default function SendDocumentEmailDialog({ templateKey, recordId, title, 
     sendJson<EmailPreview>("/api/emails/preview", "POST", {
       template_key: templateKey,
       record_id: recordId,
+      source,
       note: debouncedNote,
       files: files.map((f) => ({ name: f.name, size: f.size })),
     })
@@ -77,7 +80,7 @@ export default function SendDocumentEmailDialog({ templateKey, recordId, title, 
     return () => {
       cancelled = true;
     };
-  }, [templateKey, recordId, debouncedNote, files]);
+  }, [templateKey, recordId, source, debouncedNote, files]);
 
   const toList = useMemo(() => splitEmails(to), [to]);
   const ccList = useMemo(() => splitEmails(cc), [cc]);
@@ -93,6 +96,7 @@ export default function SendDocumentEmailDialog({ templateKey, recordId, title, 
       await sendJson("/api/emails/send", "POST", {
         template_key: templateKey,
         record_id: recordId,
+        source,
         to: toList,
         cc: ccList,
         subject,
@@ -150,7 +154,7 @@ export default function SendDocumentEmailDialog({ templateKey, recordId, title, 
               <div>
                 Attachments <span className="font-normal text-slate-400">(the PDF is always included)</span>
               </div>
-              <EmailFilesField templateKey={templateKey} files={files} onChange={setFiles} onBusyChange={setUploading} disabled={sending} />
+              <EmailFilesField templateKey={templateKey} source={source} files={files} onChange={setFiles} onBusyChange={setUploading} disabled={sending} />
             </div>
 
             {problem && (
@@ -177,7 +181,7 @@ export default function SendDocumentEmailDialog({ templateKey, recordId, title, 
             error={error}
             to={toList}
             height={640}
-            pdfHref={`/api/emails/pdf?template_key=${templateKey}&record_id=${recordId}`}
+            pdfHref={`/api/emails/pdf?template_key=${templateKey}&record_id=${recordId}${source === "document" ? "" : `&source=${source}`}`}
           />
         </div>
       </DialogContent>

@@ -20,7 +20,7 @@ type Props = {
   ariaLabel: string;
 };
 
-const TOKEN = /\{\{\s*(\w+)\s*\}\}/g;
+const TOKEN = /\{\{\s*([\w.]+)\s*\}\}/g;
 
 const CHIP_CLASS =
   "mx-0.5 inline-flex select-none items-center rounded-md bg-emerald-100 px-1.5 py-px align-baseline text-[0.85em] font-semibold text-emerald-800 ring-1 ring-emerald-300 dark:bg-emerald-950 dark:text-emerald-300 dark:ring-emerald-800";
@@ -30,7 +30,7 @@ function makeChip(key: string, labels: Record<string, string>): HTMLSpanElement 
   chip.contentEditable = "false";
   chip.dataset.fill = key;
   chip.className = CHIP_CLASS;
-  chip.textContent = labels[key] ?? key.replace(/_/g, " ");
+  chip.textContent = labels[key] ?? key.replace(/[_.]/g, " ");
   return chip;
 }
 
@@ -76,9 +76,12 @@ const FillInField = forwardRef<FillInFieldHandle, Props>(function FillInField(
   const savedRange = useRef<Range | null>(null);
 
   // Draw the value, unless the screen already shows it (keeps the cursor where it is while typing).
+  const drawnLabels = useRef(labels);
   useLayoutEffect(() => {
     const root = el.current;
-    if (root && serialize(root) !== value) render(root, value, labels);
+    if (!root) return;
+    if (serialize(root) !== value || drawnLabels.current !== labels) render(root, value, labels);
+    drawnLabels.current = labels;
   }, [value, labels]);
 
   const emit = useCallback(() => {
@@ -99,9 +102,14 @@ const FillInField = forwardRef<FillInFieldHandle, Props>(function FillInField(
   }, []);
 
   // Keep track of the cursor however it moves (typing, arrows, clicks), so a fill-in lands exactly there.
+  // Only while this box has focus: once a dialog or another box takes over, the browser may move the
+  // selection around, and the last place the user left the cursor must be kept.
   useEffect(() => {
-    document.addEventListener("selectionchange", remember);
-    return () => document.removeEventListener("selectionchange", remember);
+    const track = () => {
+      if (document.activeElement === el.current) remember();
+    };
+    document.addEventListener("selectionchange", track);
+    return () => document.removeEventListener("selectionchange", track);
   }, [remember]);
 
   useImperativeHandle(ref, () => ({
@@ -142,10 +150,7 @@ const FillInField = forwardRef<FillInFieldHandle, Props>(function FillInField(
       suppressContentEditableWarning
       data-placeholder={placeholder}
       onInput={emit}
-      onFocus={() => {
-        remember();
-        onFocus?.();
-      }}
+      onFocus={() => onFocus?.()}
       onKeyUp={remember}
       onMouseUp={remember}
       onBlur={remember}

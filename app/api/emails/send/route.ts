@@ -11,7 +11,7 @@ import { authorizeTemplate, emailErrorResponse } from "../_shared";
 export async function POST(req: Request) {
   try {
     const input = emailSendSchema.parse(await req.json());
-    const access = await authorizeTemplate(input.template_key);
+    const access = await authorizeTemplate(input.template_key, input.source);
     if (!access.ok) return access.response;
 
     return NextResponse.json({ data: await EmailService.send(access.ctx, input) }, { status: 201 });

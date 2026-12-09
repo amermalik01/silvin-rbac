@@ -19,6 +19,7 @@ import type {
 import type { ProspectOffersState } from "../hooks/useProspectOffers";
 import { usePermissions } from "@/lib/hooks/usePermissions";
 import { DatePicker } from "@/components/ui/date-picker";
+import SendDocumentEmailDialog from "@/app/components/shared/email/SendDocumentEmailDialog";
 
 type Props = {
   offersState: ProspectOffersState;
@@ -228,6 +229,9 @@ export default function ProspectPricingTab({
   const [actionError, setActionError] = useState("");
   const [notice, setNotice] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
+  /* Email the offer to the prospect as a sales quote; offered straight after saving. */
+  const [emailOpen, setEmailOpen] = useState(false);
+  const [emailPrompt, setEmailPrompt] = useState(false);
 
   const vatCache = useRef(new Map<string, number>());
 
@@ -356,6 +360,9 @@ export default function ProspectPricingTab({
   const mayEdit = can("prospect_offer.edit");
   const mayDelete = can("prospect_offer.delete");
   const mayConvert = can("prospect_offer.convert");
+  const mayEmail = can("prospect_offer.view");
+  const emailable =
+    !!offer && offer.lines.length > 0 && !["CANCELLED", "REJECTED", "EXPIRED"].includes(offer.status);
   const addTarget = offer && canEdit && mayEdit ? offer : null;
   const mayAdd = addTarget ? mayEdit : mayCreate;
 
@@ -597,6 +604,7 @@ export default function ProspectPricingTab({
       if (saved) setSelectedOfferId(saved.id);
       setDraft(null);
       setNotice("");
+      setEmailPrompt(Boolean(saved) && can("prospect_offer.view"));
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Unable to save.");
     } finally {
@@ -710,6 +718,18 @@ export default function ProspectPricingTab({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {!editing && mayEmail && emailable && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setEmailOpen(true)}
+              title="Email this offer to the prospect as a sales quote, with the PDF attached"
+              className={outlineButton}
+            >
+              <Icon icon="lucide:mail" />
+              Email quote
+            </button>
+          )}
 
           {!editing &&
             offer &&
@@ -822,6 +842,26 @@ export default function ProspectPricingTab({
           This offer was saved in {offer.currency_code}. The prospect currency
           is now {prospectCurrency?.code} — editing the offer will save it in{" "}
           {prospectCurrency?.code}.
+        </div>
+      )}
+
+      {emailPrompt && !editing && emailable && mayEmail && !readOnly && (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-900">
+          <Icon icon="lucide:mail-check" className="shrink-0 text-lg text-emerald-700" />
+          <span className="min-w-0 flex-1">
+            Prices saved. Send them to the prospect as a quote? The PDF goes with the email.
+          </span>
+          <button type="button" onClick={() => setEmailOpen(true)} className={solidButton}>
+            <Icon icon="lucide:send" />
+            Email quote
+          </button>
+          <button
+            type="button"
+            onClick={() => setEmailPrompt(false)}
+            className="text-xs font-semibold text-emerald-800 hover:underline"
+          >
+            Not now
+          </button>
         </div>
       )}
 
@@ -1262,6 +1302,21 @@ export default function ProspectPricingTab({
             </div>
           )}
         </>
+      )}
+
+      {emailOpen && offer && (
+        <SendDocumentEmailDialog
+          templateKey="sales_quote"
+          source="prospect_offer"
+          recordId={offer.id}
+          title={`quote ${offer.offer_no}`}
+          onClose={() => setEmailOpen(false)}
+          onSent={() => {
+            setEmailPrompt(false);
+            // A draft offer that has gone to the prospect is now "Sent".
+            if (offer.status === "DRAFT" && mayEdit) void setStatus(offer.id, "SENT").catch(() => undefined);
+          }}
+        />
       )}
 
       {quoteConfirmOpen && offer && (

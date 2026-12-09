@@ -133,3 +133,26 @@ export interface EmailLogEntry {
   sent_by_name: string | null;
   created_at: string;
 }
+
+/** Where the document behind an email comes from: the module's own record, or a prospect's price offer (sent as a quote). */
+export const EMAIL_SOURCES = ["document", "prospect_offer"] as const;
+export type EmailSource = (typeof EMAIL_SOURCES)[number];
+
+/** A column that can go into an email as a fill-in, e.g. {{party.phone}}. */
+export interface EmailField {
+  /** e.g. "party.phone". */
+  key: string;
+  /** e.g. "Customer: Phone", as shown on the chip. */
+  label: string;
+  /** e.g. "Phone", as shown in the picker. */
+  name: string;
+}
+
+export interface EmailFieldGroup {
+  group: "doc" | "party" | "company";
+  /** e.g. "Sales quote", "Customer", "Your company". */
+  label: string;
+  /** The table it comes from, shown as a hint. */
+  table: string;
+  fields: EmailField[];
+}

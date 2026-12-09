@@ -7,7 +7,7 @@ import { z } from "zod";
 import { TEMPLATE_INFO } from "@/lib/email/defaults";
 import { authorize } from "@/lib/auth/authorize";
 import { AttachmentError, authorizeAttachment } from "@/lib/services/attachments/attachment-access";
-import { EMAIL_TEMPLATE_KEYS } from "@/types/email";
+import { EMAIL_SOURCES, EMAIL_TEMPLATE_KEYS } from "@/types/email";
 import { AttachmentService } from "@/lib/services/attachments/attachment.service";
 
 const f = createUploadthing();
@@ -89,10 +89,10 @@ export const OurFileRouter = {
     "text/plain": { maxFileSize: "2MB", maxFileCount: 5 },
     "text/csv": { maxFileSize: "4MB", maxFileCount: 5 },
   })
-    .input(z.object({ template_key: z.enum(EMAIL_TEMPLATE_KEYS) }))
+    .input(z.object({ template_key: z.enum(EMAIL_TEMPLATE_KEYS), source: z.enum(EMAIL_SOURCES).optional() }))
     .middleware(async ({ input }) => {
       // The same people who may email this kind of document.
-      const access = await authorize(TEMPLATE_INFO[input.template_key].permission);
+      const access = await authorize(input.source === "prospect_offer" ? "prospect_offer.view" : TEMPLATE_INFO[input.template_key].permission);
       if (!access.ok) throw new UploadThingError("You don't have permission to email this document");
       return { companyId: access.ctx.companyId, userId: access.ctx.userId };
     })

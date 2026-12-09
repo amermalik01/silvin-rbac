@@ -9,7 +9,7 @@ import { Icon } from "@iconify/react";
 
 import { formatFileSize } from "@/lib/email/render";
 import { useUploadThing } from "@/lib/uploadthing";
-import type { EmailExtraFile, EmailTemplateKey } from "@/types/email";
+import type { EmailExtraFile, EmailSource, EmailTemplateKey } from "@/types/email";
 
 const ACCEPT = "image/*,application/pdf,.doc,.docx,.xls,.xlsx,.csv,.txt";
 const MAX_FILES = 5;
@@ -18,6 +18,7 @@ const MAX_TOTAL_BYTES = 25 * 1024 * 1024;
 
 type Props = {
   templateKey: EmailTemplateKey;
+  source?: EmailSource;
   files: EmailExtraFile[];
   onChange: (files: EmailExtraFile[]) => void;
   onBusyChange?: (busy: boolean) => void;
@@ -33,7 +34,7 @@ function fileIcon(name: string): string {
   return "tabler:file";
 }
 
-export default function EmailFilesField({ templateKey, files, onChange, onBusyChange, disabled = false }: Props) {
+export default function EmailFilesField({ templateKey, source = "document", files, onChange, onBusyChange, disabled = false }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [uploading, setUploading] = useState<{ name: string; size: number }[]>([]);
@@ -74,7 +75,7 @@ export default function EmailFilesField({ templateKey, files, onChange, onBusyCh
     setProgress(0);
     onBusyChange?.(true);
     try {
-      const result = await startUpload(chosen, { template_key: templateKey });
+      const result = await startUpload(chosen, { template_key: templateKey, source });
       if (!result?.length) throw new Error("The files could not be uploaded. Please try again.");
       onChange([
         ...files,

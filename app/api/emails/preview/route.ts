@@ -13,7 +13,7 @@ import { authorizeTemplate, emailErrorResponse } from "../_shared";
 export async function POST(req: Request) {
   try {
     const input = emailPreviewSchema.parse(await req.json());
-    const access = input.draft ? await authorize("admin") : await authorizeTemplate(input.template_key);
+    const access = input.draft ? await authorize("admin") : await authorizeTemplate(input.template_key, input.source);
     if (!access.ok) return access.response;
 
     return NextResponse.json({
@@ -21,6 +21,7 @@ export async function POST(req: Request) {
         draft: input.draft,
         note: input.note,
         files: input.files,
+        source: input.source,
       }),
     });
   } catch (err) {

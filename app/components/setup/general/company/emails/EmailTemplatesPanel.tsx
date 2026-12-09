@@ -20,10 +20,12 @@ import {
 import EmailPreviewFrame from "@/app/components/shared/email/EmailPreviewFrame";
 import FillInField, { type FillInFieldHandle } from "@/app/components/shared/email/FillInField";
 import SendDocumentEmailDialog from "@/app/components/shared/email/SendDocumentEmailDialog";
+import EmailFieldPicker from "./EmailFieldPicker";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import type {
   EmailDocumentOption,
+  EmailFieldGroup,
   EmailPreview,
   EmailPurpose,
   EmailSender,
@@ -36,6 +38,8 @@ export type TemplatesMeta = {
   info: Record<EmailTemplateKey, { label: string; badge: string; icon: string; party: "customer" | "supplier" }>;
   purposes: Record<EmailPurpose, { label: string; hint: string; icon: string }>;
   placeholders: { key: string; label: string; hint: string }[];
+  /** Table columns that can be added as fill-ins, per template. */
+  fields: Record<EmailTemplateKey, EmailFieldGroup[]>;
   sending_address: string;
 };
 
@@ -63,6 +67,10 @@ const FILL_INS: Record<EmailTemplateKey, string[]> = {
 };
 
 const sameDraft = (a: Draft, b: Draft) => JSON.stringify(a) === JSON.stringify(b);
+
+/** {{doc.x}}, {{party.x}} and {{company.x}} fill-ins used in some wording. */
+const FIELD_TOKEN = /\{\{\s*((?:doc|party|company)\.\w+)\s*\}\}/g;
+const usedFields = (texts: string[]) => texts.flatMap((t) => [...t.matchAll(FIELD_TOKEN)].map((m) => m[1]));
 
 function money(n: number, currency: string) {
   try {
@@ -153,8 +161,16 @@ export default function EmailTemplatesPanel({
   const [testing, setTesting] = useState(false);
   const [sendingReal, setSendingReal] = useState(false);
   const [lastField, setLastField] = useState<Field>("intro");
+  const [pickingField, setPickingField] = useState(false);
   const fields = useRef<Partial<Record<Field, FillInFieldHandle | null>>>({});
-  const labels = useMemo(() => Object.fromEntries(meta.placeholders.map((p) => [p.key, p.label])), [meta.placeholders]);
+  const fieldGroups = useMemo(() => meta.fields?.[selected] ?? [], [meta.fields, selected]);
+  const labels = useMemo(
+    () => ({
+      ...Object.fromEntries(meta.placeholders.map((p) => [p.key, p.label])),
+      ...Object.fromEntries(fieldGroups.flatMap((g) => g.fields.map((f) => [f.key, f.label]))),
+    }),
+    [meta.placeholders, fieldGroups],
+  );
 
   // When another template is picked (or the saved one changes), start from what is saved.
   const savedKey = `${saved.template_key}:${saved.updated_at}`;
@@ -211,6 +227,24 @@ export default function EmailTemplatesPanel({
   const change = <K extends keyof Draft>(field: K, value: Draft[K]) => setDraft((d) => ({ ...d, [field]: value }));
 
   const insertPlaceholder = (key: string) => fields.current[lastField]?.insert(key);
+
+  // Details picked with "Add new", in any template, show as buttons in every template they fit.
+  const extraChips = useMemo(() => {
+    const texts = [
+      ...meta.templates.flatMap((t) => [t.subject, t.heading, t.intro, t.closing]),
+      draft.subject,
+      draft.heading,
+      draft.intro,
+      draft.closing,
+    ];
+    return [...new Set(usedFields(texts))].filter((k) => k in labels);
+  }, [meta.templates, draft, labels]);
+
+  const pickField = (key: string) => {
+    setPickingField(false);
+    // Once the dialog has gone, put the chip where the cursor was.
+    window.setTimeout(() => insertPlaceholder(key), 0);
+  };
 
   const save = async () => {
     if (!draft.subject.trim() || !draft.heading.trim()) {
@@ -365,22 +399,34 @@ export default function EmailTemplatesPanel({
               sent, for example the customer&apos;s name. Adding to: <strong className="text-slate-700 dark:text-slate-300">{FIELD_NAMES[lastField]}</strong>
             </p>
             <div className="flex flex-wrap gap-1.5">
-              {meta.placeholders
-                .filter((p) => FILL_INS[selected].includes(p.key))
-                .map((p) => (
-                  <button
-                    key={p.key}
-                    type="button"
-                    title={p.hint}
-                    aria-label={`Add ${p.label}`}
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => insertPlaceholder(p.key)}
-                    className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-white px-2.5 py-1 text-xs font-semibold text-emerald-800 shadow-sm transition hover:border-emerald-600 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-slate-900 dark:text-emerald-300"
-                  >
-                    <Icon icon="tabler:plus" className="text-[11px]" />
-                    {p.label}
-                  </button>
-                ))}
+              {[
+                ...meta.placeholders.filter((p) => FILL_INS[selected].includes(p.key)),
+                ...extraChips.map((k) => ({ key: k, label: labels[k], hint: "Added from your records" })),
+              ].map((p) => (
+                <button
+                  key={p.key}
+                  type="button"
+                  title={p.hint}
+                  aria-label={`Add ${p.label}`}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => insertPlaceholder(p.key)}
+                  className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-white px-2.5 py-1 text-xs font-semibold text-emerald-800 shadow-sm transition hover:border-emerald-600 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-slate-900 dark:text-emerald-300"
+                >
+                  <Icon icon="tabler:plus" className="text-[11px]" />
+                  {p.label}
+                </button>
+              ))}
+              {fieldGroups.length > 0 && (
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => setPickingField(true)}
+                  className="inline-flex items-center gap-1 rounded-full border border-dashed border-emerald-600 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300"
+                >
+                  <Icon icon="tabler:table-plus" className="text-[13px]" />
+                  Add new
+                </button>
+              )}
             </div>
           </div>
 
@@ -449,6 +495,15 @@ export default function EmailTemplatesPanel({
         </div>
       </div>
 
+      {pickingField && (
+        <EmailFieldPicker
+          groups={fieldGroups}
+          templateLabel={info.label}
+          addingTo={FIELD_NAMES[lastField]}
+          onPick={pickField}
+          onClose={() => setPickingField(false)}
+        />
+      )}
       {testing && (
         <TestDialog
           templateKey={selected}

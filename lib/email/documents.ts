@@ -418,6 +418,86 @@ export function loadEmailDocument(key: EmailTemplateKey, companyId: string, id: 
   return LOADERS[key](companyId, id);
 }
 
+/** A prospect's price offer, emailed with the sales quote wording. */
+export async function loadProspectOfferDocument(companyId: string, id: string): Promise<EmailDocument | null> {
+  const { rows } = await pool.query<Row>(
+    `SELECT h.*, ${CURRENCY_SQL} AS currency_code, pr.company_name, pr.prospect_no,
+            pc.name AS contact_name, pc.email AS contact_email,
+            (SELECT a.email FROM prospect_addresses a WHERE a.prospect_id = pr.id AND COALESCE(a.email, '') <> ''
+             ORDER BY a.is_primary DESC NULLS LAST, a.is_billing DESC NULLS LAST, a.created_at LIMIT 1) AS address_email
+     FROM prospect_offers h
+     JOIN prospects pr ON pr.id = h.prospect_id
+     LEFT JOIN currencies cur ON cur.id = h.currency_id
+     LEFT JOIN LATERAL (
+       SELECT c.name, c.email FROM prospect_contacts c
+       WHERE c.prospect_id = pr.id
+       ORDER BY (COALESCE(c.email, '') <> '') DESC, c.is_primary DESC NULLS LAST, c.created_at
+       LIMIT 1
+     ) pc ON true
+     WHERE h.id = $1 AND h.company_id = $2`,
+    [id, companyId],
+  );
+  const h = rows[0];
+  if (!h) return null;
+
+  const { rows: lineRows } = await pool.query<Row>(
+    `SELECT l.*, l.uom_name, (l.quantity * l.unit_price) AS gross
+     FROM prospect_offer_lines l WHERE l.offer_id = $1 ORDER BY l.line_no NULLS LAST, l.created_at`,
+    [id],
+  );
+  const { rows: addrRows } = await pool.query<Row>(
+    `SELECT label AS name, address_1, address_2, city, state, postcode, country, is_primary, is_billing
+     FROM prospect_addresses WHERE prospect_id = $1 ORDER BY is_billing DESC NULLS LAST, is_primary DESC NULLS LAST, created_at LIMIT 1`,
+    [h.prospect_id],
+  );
+  const party = str(h.company_name) || "Customer";
+  const currency = str(h.currency_code);
+
+  const doc: Omit<EmailDocument, "values"> = {
+    template_key: "sales_quote",
+    record_id: id,
+    document_no: str(h.offer_no),
+    party_name: party,
+    party_email: str(h.contact_email) || str(h.address_email) || null,
+    contact_name: str(h.contact_name) || null,
+    currency,
+    facts: [
+      { label: "Quote date", value: formatDate(isoDate(h.offer_date)) },
+      { label: "Valid until", value: formatDate(isoDate(h.valid_until)) },
+      { label: "Prospect no.", value: str(h.prospect_no) },
+    ],
+    addresses: [addressFrom(addrRows[0], "Quote for", party)].filter((a): a is EmailAddressBlock => a !== null),
+    lines: lineRows.map((r) => ({
+      code: str(r.item_code) || null,
+      name: str(r.item_name) || str(r.description) || "Item",
+      description: str(r.description) || null,
+      quantity: num(r.quantity),
+      uom: str(r.uom_name) || str(r.uom_code) || null,
+      unit_price: num(r.unit_price),
+      discount: num(r.discount_amount),
+      vat_percent: num(r.vat_rate),
+      amount: num(r.line_subtotal) || Math.max(num(r.gross) - num(r.discount_amount), 0),
+    })),
+    totals: [
+      { label: "Subtotal", amount: num(h.subtotal) },
+      { label: "Discount", amount: -num(h.discount_total) },
+      { label: "VAT", amount: num(h.vat_total) },
+      { label: "Total", amount: num(h.grand_total), strong: true },
+    ],
+    total: num(h.grand_total),
+    notes: str(h.notes) || null,
+  };
+
+  return {
+    ...doc,
+    values: baseValues(doc, {
+      document_date: formatDate(isoDate(h.offer_date)),
+      valid_until: formatDate(isoDate(h.valid_until)),
+      reference: str(h.prospect_no),
+    }),
+  };
+}
+
 /* ---------------------------------------------------------------- pick lists */
 
 const LIST_SQL: Record<EmailTemplateKey, string> = {
@@ -438,7 +518,8 @@ const LIST_SQL: Record<EmailTemplateKey, string> = {
                 FROM purchase_invoices h`,
 };
 
-const PARTY_COL: Record<EmailTemplateKey, string> = {
+/** The column on each document that points at its customer or supplier (in parties). */
+export const PARTY_COL: Record<EmailTemplateKey, string> = {
   sales_quote: "customer_id",
   sales_order: "customer_id",
   sales_invoice: "customer_id",

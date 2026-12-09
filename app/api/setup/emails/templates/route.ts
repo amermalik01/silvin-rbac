@@ -1,5 +1,5 @@
 // app/api/setup/emails/templates/route.ts
-// All document email templates, with what each one is for and the placeholders. Admins only.
+// All document email templates, with what each one is for, the placeholders and the table columns that can be added. Admins only.
 
 import { NextResponse } from "next/server";
 
@@ -20,6 +20,7 @@ export const GET = withPermission("admin", async (_req, _context: unknown, auth)
         ),
         purposes: PURPOSE_INFO,
         placeholders: PLACEHOLDERS,
+        fields: await EmailService.fieldGroups(),
         sending_address: sendingAddress(null),
       },
     });

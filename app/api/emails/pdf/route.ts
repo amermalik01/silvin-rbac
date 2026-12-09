@@ -4,8 +4,8 @@
 
 import { z } from "zod";
 
-import { EmailService } from "@/lib/services/email/email.service";
-import { templateKeySchema } from "@/lib/validations/email.schema";
+import { EmailError, EmailService } from "@/lib/services/email/email.service";
+import { emailSourceSchema, templateKeySchema } from "@/lib/validations/email.schema";
 
 import { authorizeTemplate, emailErrorResponse } from "../_shared";
 
@@ -14,10 +14,12 @@ export async function GET(req: Request) {
     const params = new URL(req.url).searchParams;
     const key = templateKeySchema.parse(params.get("template_key") ?? "");
     const recordId = z.guid("Choose a document").nullable().parse(params.get("record_id") || null);
-    const access = await authorizeTemplate(key);
+    const source = emailSourceSchema.parse(params.get("source") || undefined);
+    if (source === "prospect_offer" && key !== "sales_quote") throw new EmailError("A price offer is emailed as a sales quote", 400);
+    const access = await authorizeTemplate(key, source);
     if (!access.ok) return access.response;
 
-    const { name, bytes } = await EmailService.documentPdf(access.ctx, key, recordId);
+    const { name, bytes } = await EmailService.documentPdf(access.ctx, key, recordId, source);
     return new Response(Buffer.from(bytes), {
       headers: {
         "Content-Type": "application/pdf",

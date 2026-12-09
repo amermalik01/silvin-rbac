@@ -4,7 +4,8 @@
 import type { AuthContext } from "@/lib/auth/authorize";
 import { pool } from "@/lib/db";
 import { fillPlaceholders, TEMPLATE_INFO } from "@/lib/email/defaults";
-import { listEmailDocuments, loadEmailDocument, sampleEmailDocument } from "@/lib/email/documents";
+import { listEmailDocuments, loadEmailDocument, loadProspectOfferDocument, sampleEmailDocument } from "@/lib/email/documents";
+import { emailFieldGroups, emailFieldValues } from "@/lib/email/fields";
 import { deliver, formatFrom, sendingAddress } from "@/lib/email/mailer";
 import { documentPdfName, renderDocumentPdf } from "@/lib/email/pdf";
 import { formatFileSize, renderDocumentEmail, type AttachmentLine, type CompanyBrand, type SenderBrand } from "@/lib/email/render";
@@ -16,10 +17,12 @@ import {
   type EmailDocument,
   type EmailDocumentOption,
   type EmailExtraFile,
+  type EmailFieldGroup,
   type EmailLogEntry,
   type EmailPreview,
   type EmailPurpose,
   type EmailSender,
+  type EmailSource,
   type EmailTemplate,
   type EmailTemplateKey,
 } from "@/types/email";
@@ -102,14 +105,13 @@ async function ensureDefaults(companyId: string): Promise<void> {
 
   await pool.query(
     `INSERT INTO company_email_senders (company_id, purpose, from_name, email)
-     SELECT $1, p.purpose, p.from_name, $4
+     SELECT $1, p.purpose, p.from_name, ''
      FROM unnest($2::text[], $3::text[]) AS p(purpose, from_name)
      ON CONFLICT (company_id, purpose) DO NOTHING`,
     [
       companyId,
       [...EMAIL_PURPOSES],
       EMAIL_PURPOSES.map((p) => (PURPOSE_FALLBACK_NAME[p] ? `${company.name} ${PURPOSE_FALLBACK_NAME[p]}` : company.name)),
-      company.email ?? "",
     ],
   );
 
@@ -256,26 +258,52 @@ function attachmentList(badge: string, doc: EmailDocument, files: { name: string
   ];
 }
 
+/** The real document, or a made-up one to show the layout when there is no record. */
+async function loadDocument(
+  ctx: Ctx,
+  key: EmailTemplateKey,
+  recordId: string | null | undefined,
+  source: EmailSource,
+  baseCurrency: string,
+): Promise<{ doc: EmailDocument; isSample: boolean }> {
+  if (!recordId) return { doc: sampleEmailDocument(key, baseCurrency), isSample: true };
+  if (source === "prospect_offer") {
+    if (key !== "sales_quote") throw new EmailError("A price offer is emailed as a sales quote", 400);
+    const offer = await loadProspectOfferDocument(ctx.companyId, recordId);
+    if (!offer) throw new EmailError("That price offer no longer exists", 404);
+    return { doc: offer, isSample: false };
+  }
+  const found = await loadEmailDocument(key, ctx.companyId, recordId);
+  if (!found) throw new EmailError(`That ${TEMPLATE_INFO[key].label.toLowerCase()} no longer exists`, 404);
+  return { doc: found, isSample: false };
+}
+
+type ComposeOptions = {
+  draft?: EmailTemplateInput;
+  note?: string;
+  files?: { name: string; size: number }[];
+  source?: EmailSource;
+};
+
 async function compose(
   ctx: Ctx,
   key: EmailTemplateKey,
   recordId: string | null | undefined,
-  options: { draft?: EmailTemplateInput; note?: string; files?: { name: string; size: number }[] } = {},
+  options: ComposeOptions = {},
 ): Promise<Composed> {
   const company = await companyBrand(ctx.companyId);
   const saved = await template(ctx.companyId, key);
   const wording = options.draft ?? saved;
-
-  let doc: EmailDocument;
-  let isSample = false;
-  if (recordId) {
-    const found = await loadEmailDocument(key, ctx.companyId, recordId);
-    if (!found) throw new EmailError(`That ${TEMPLATE_INFO[key].label.toLowerCase()} no longer exists`, 404);
-    doc = found;
-  } else {
-    doc = sampleEmailDocument(key, company.base_currency);
-    isSample = true;
-  }
+  const source = options.source ?? "document";
+  const { doc, isSample } = await loadDocument(ctx, key, recordId, source, company.base_currency);
+  const fieldValues = await emailFieldValues({
+    key,
+    source,
+    companyId: ctx.companyId,
+    recordId: isSample ? null : (recordId ?? null),
+    currency: doc.currency,
+    text: [wording.subject, wording.heading, wording.intro, wording.closing].join("\n"),
+  });
 
   const allSenders = await senders(ctx.companyId);
   const s = allSenders.find((x) => x.purpose === wording.sender_purpose);
@@ -286,7 +314,7 @@ async function compose(
 
   const address = sendingAddress(s?.email || null);
 
-  const values = { ...doc.values, company_name: company.name, sender_name: senderName };
+  const values = { ...fieldValues, ...doc.values, company_name: company.name, sender_name: senderName };
   const fill = (text: string) => fillPlaceholders(text, values);
   const info = TEMPLATE_INFO[key];
   const note = options.note ?? "";
@@ -325,7 +353,7 @@ async function preview(
   ctx: Ctx,
   key: EmailTemplateKey,
   recordId: string | null | undefined,
-  options: { draft?: EmailTemplateInput; note?: string; files?: { name: string; size: number }[] } = {},
+  options: ComposeOptions = {},
 ): Promise<EmailPreview> {
   const c = await compose(ctx, key, recordId, options);
   return {
@@ -446,7 +474,7 @@ async function dispatch(
 }
 
 async function send(ctx: Ctx, input: EmailSendInput): Promise<{ id: string; log_id: string }> {
-  const c = await compose(ctx, input.template_key, input.record_id, { note: input.note, files: input.files });
+  const c = await compose(ctx, input.template_key, input.record_id, { note: input.note, files: input.files, source: input.source });
   return dispatch(ctx, c, input.to, input.cc, input.subject?.trim() || c.subject, false, input.files);
 }
 
@@ -462,21 +490,25 @@ async function sendTest(
 }
 
 /** The document as the PDF that goes with the email (a sample when there is no record). */
-async function documentPdf(ctx: Ctx, key: EmailTemplateKey, recordId: string | null | undefined): Promise<{ name: string; bytes: Uint8Array }> {
+async function documentPdf(
+  ctx: Ctx,
+  key: EmailTemplateKey,
+  recordId: string | null | undefined,
+  source: EmailSource = "document",
+): Promise<{ name: string; bytes: Uint8Array }> {
   const company = await companyBrand(ctx.companyId);
-  let doc: EmailDocument;
-  if (recordId) {
-    const found = await loadEmailDocument(key, ctx.companyId, recordId);
-    if (!found) throw new EmailError(`That ${TEMPLATE_INFO[key].label.toLowerCase()} no longer exists`, 404);
-    doc = found;
-  } else {
-    doc = sampleEmailDocument(key, company.base_currency);
-  }
+  const { doc } = await loadDocument(ctx, key, recordId, source, company.base_currency);
   const badge = TEMPLATE_INFO[key].badge;
   return { name: documentPdfName(badge, doc), bytes: await renderDocumentPdf({ company, badge, doc }) };
 }
 
 /* ---------------------------------------------------------------- lists */
+
+/** Columns that can be added to each template as fill-ins. */
+async function fieldGroups(): Promise<Record<EmailTemplateKey, EmailFieldGroup[]>> {
+  const entries = await Promise.all(EMAIL_TEMPLATE_KEYS.map(async (k) => [k, await emailFieldGroups(k)] as const));
+  return Object.fromEntries(entries) as Record<EmailTemplateKey, EmailFieldGroup[]>;
+}
 
 async function documents(ctx: Ctx, key: EmailTemplateKey, search: string): Promise<EmailDocumentOption[]> {
   return listEmailDocuments(key, ctx.companyId, search);
@@ -511,4 +543,5 @@ export const EmailService = {
   documents,
   history,
   documentPdf,
+  fieldGroups,
 };

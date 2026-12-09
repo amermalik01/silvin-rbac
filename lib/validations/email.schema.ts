@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 
-import { EMAIL_PURPOSES, EMAIL_TEMPLATE_KEYS } from "@/types/email";
+import { EMAIL_PURPOSES, EMAIL_SOURCES, EMAIL_TEMPLATE_KEYS } from "@/types/email";
 
 const email = z.string().trim().toLowerCase().email("Enter a valid email address").max(254);
 
@@ -26,6 +26,12 @@ const emailList = z
   });
 
 export const templateKeySchema = z.enum(EMAIL_TEMPLATE_KEYS, "Choose a kind of email");
+
+/** "prospect_offer" sends a prospect's price offer with the sales quote wording. */
+export const emailSourceSchema = z.enum(EMAIL_SOURCES).optional().default("document");
+
+const sourceMatchesTemplate = (v: { template_key: string; source: string }) => v.source === "document" || v.template_key === "sales_quote";
+const sourceMessage = { message: "A price offer is emailed as a sales quote", path: ["source"] };
 
 export const emailSenderSchema = z.object({
   purpose: z.enum(EMAIL_PURPOSES, "Choose what the address is for"),
@@ -73,6 +79,7 @@ const filesTotal = <T extends { size: number }>(files: T[], ctx: z.RefinementCtx
 
 export const emailPreviewSchema = z.object({
   template_key: templateKeySchema,
+  source: emailSourceSchema,
   record_id: z.guid("Choose a document").nullable().optional(),
   /** Unsaved wording, so the preview follows the editor as you type. */
   draft: emailTemplateSchema.optional(),
@@ -84,10 +91,11 @@ export const emailPreviewSchema = z.object({
     .optional()
     .default([])
     .superRefine(filesTotal),
-});
+}).refine(sourceMatchesTemplate, sourceMessage);
 
 export const emailSendSchema = z.object({
   template_key: templateKeySchema,
+  source: emailSourceSchema,
   record_id: z.guid("Choose a document"),
   to: z.array(email).min(1, "Add who it goes to").max(10, "Up to 10 people at once"),
   cc: z.array(email).max(10, "Up to 10 copies").optional().default([]),
@@ -99,7 +107,7 @@ export const emailSendSchema = z.object({
     .optional()
     .default([])
     .superRefine(filesTotal),
-});
+}).refine(sourceMatchesTemplate, sourceMessage);
 
 export const emailTestSchema = z.object({
   template_key: templateKeySchema,
