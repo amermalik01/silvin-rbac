@@ -14,6 +14,8 @@ export type RowContext = {
   selected: Set<string>;
   onToggle: (ids: string[]) => void;
   readOnly: boolean;
+  /** Column names, for the tick labels read out by screen readers. */
+  meta?: typeof ACTION_META;
 };
 
 type CellsProps = RowContext & {
@@ -27,6 +29,7 @@ function Cells({
   selected,
   onToggle,
   readOnly,
+  meta = ACTION_META,
   idsFor,
   everythingIds,
   label,
@@ -53,7 +56,7 @@ function Cells({
                 <Tick
                   state={tickState(ids, selected)}
                   onChange={() => onToggle(ids)}
-                  label={`${ACTION_META[action].label} – ${label}`}
+                  label={`${meta[action].label} – ${label}`}
                   disabled={readOnly}
                 />
               </div>

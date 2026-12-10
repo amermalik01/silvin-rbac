@@ -61,8 +61,24 @@ export const MODULE_ICONS: Record<string, string> = {
   inventory: "solar:box-linear",
   hr: "solar:users-group-rounded-linear",
   reports: "solar:chart-2-linear",
+  data_migration: "solar:transfer-vertical-linear",
 };
 
 export const REPORTS_MODULE = "reports";
 
 export const REPORT_ACTIONS: PermissionAction[] = ["view", "export"];
+
+export const DATA_MIGRATION_MODULE = "data_migration";
+
+export const DATA_MIGRATION_ACTIONS: PermissionAction[] = ["view", "create"];
+
+/** On the Data Migration tab, "Add" means importing a file (its template comes with it). */
+export const DATA_MIGRATION_META: typeof ACTION_META = {
+  ...ACTION_META,
+  create: { label: "Import", hint: "Download the template and import Excel files into it", icon: "solar:upload-minimalistic-linear" },
+};
+
+/** Clearer names for an area's own row, where "(main area)" would be vague. */
+export const OWN_ROW_LABELS: Record<string, string> = {
+  data_migration: "Open the Data Migration page",
+};

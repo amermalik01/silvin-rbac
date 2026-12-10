@@ -31,6 +31,8 @@ type Props = {
   selected: Set<string>;
   onToggle: (ids: string[]) => void;
   readOnly: boolean;
+  /** Column titles; defaults to the usual View / Add / Edit… */
+  meta?: typeof ACTION_META;
 };
 
 export default function MatrixTable({
@@ -42,8 +44,9 @@ export default function MatrixTable({
   selected,
   onToggle,
   readOnly,
+  meta = ACTION_META,
 }: Props) {
-  const ctx: RowContext = { columns, selected, onToggle, readOnly };
+  const ctx: RowContext = { columns, selected, onToggle, readOnly, meta };
   const built = sections.map((s) => ({
     section: s,
     rows: buildRows(s.node, ctx, filter),
@@ -76,11 +79,11 @@ export default function MatrixTable({
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <span className="inline-flex cursor-help flex-col items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-slate-600 hover:text-emerald-700 dark:text-slate-300 dark:hover:text-emerald-400">
-                      <Icon icon={ACTION_META[action].icon} width={18} />
-                      {ACTION_META[action].label}
+                      <Icon icon={meta[action].icon} width={18} />
+                      {meta[action].label}
                     </span>
                   </TooltipTrigger>
-                  <TooltipContent>{ACTION_META[action].hint}</TooltipContent>
+                  <TooltipContent>{meta[action].hint}</TooltipContent>
                 </Tooltip>
               </th>
             ))}
