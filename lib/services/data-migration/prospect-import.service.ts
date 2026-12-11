@@ -11,28 +11,30 @@
 
 import type { PoolClient } from "pg";
 
-import { pool } from "@/lib/db";
-import { MIGRATION_GROUPS } from "@/lib/data-migration/catalog";
-import { checkRows } from "@/lib/import/check";
-import { EMAIL_PATTERN, isoDate, number, text, yesNo } from "@/lib/import/values";
-import type { ImportResult, ImportRow, ImportRowProblem, ImportTemplate } from "@/types/import";
+import { text } from "@/lib/import/values";
+import {
+  amount,
+  date,
+  email,
+  moveNumberSeriesPast,
+  oneOf,
+  optionalYesNo,
+  required,
+  RowError,
+  runAllOrNothing,
+  SetupLookups,
+  type ImportRunEvents,
+  type ImportUser,
+  type Values,
+} from "@/lib/services/data-migration/shared";
+import type { ImportResult, ImportRow } from "@/types/import";
 
 export const PROSPECT_IMPORT_TARGETS = ["crm_general", "crm_contact", "crm_location", "crm_notes"] as const;
 export type ProspectImportTarget = (typeof PROSPECT_IMPORT_TARGETS)[number];
 
-export interface ImportUser {
-  companyId: string;
-  userId: string;
-  userName: string;
-}
-
-/** A problem with the row itself, worded for the person who filled in the sheet. */
-class RowError extends Error {}
-
 const STATUSES = ["New", "Contacted", "Interested", "Qualified", "Proposal", "Negotiation", "Lost"] as const;
 const PRIORITIES = ["Low", "Medium", "High"] as const;
 
-type Values = Record<string, string>;
 
 interface ProspectRef {
   id: string;
@@ -40,46 +42,10 @@ interface ProspectRef {
   converted: boolean;
 }
 
-/** Lookups loaded once per batch. */
-class Lookups {
-  private currencies?: Map<string, string>;
-  private vatGroups?: Map<string, string>;
+/** Lookups loaded once per import. */
+class Lookups extends SetupLookups {
   private sources?: Map<string, string>;
   private prospects = new Map<string, ProspectRef | null>();
-
-  constructor(
-    private client: PoolClient,
-    private companyId: string,
-  ) {}
-
-  async currency(code: string): Promise<string> {
-    if (!this.currencies) {
-      const { rows } = await this.client.query<{ id: string; code: string }>(
-        `SELECT c.id, c.code
-           FROM currencies c
-           JOIN company_currencies cc ON cc.currency_id = c.id AND cc.company_id = $1 AND cc.status = 1
-          WHERE c.status = 1`,
-        [this.companyId],
-      );
-      this.currencies = new Map(rows.map((r) => [r.code.toUpperCase(), r.id]));
-    }
-    const id = this.currencies.get(code.toUpperCase());
-    if (!id) throw new RowError(`Currency "${code}" isn't one of your currencies. Use a code like GBP, or leave it empty.`);
-    return id;
-  }
-
-  async vatGroup(name: string): Promise<string> {
-    if (!this.vatGroups) {
-      const { rows } = await this.client.query<{ id: string; name: string }>(
-        `SELECT id, name FROM vat_business_posting_groups WHERE company_id = $1 AND is_active = TRUE`,
-        [this.companyId],
-      );
-      this.vatGroups = new Map(rows.map((r) => [r.name.toLowerCase(), r.id]));
-    }
-    const id = this.vatGroups.get(name.toLowerCase());
-    if (!id) throw new RowError(`VAT Business Group "${name}" isn't set up. Check the name, or leave it empty.`);
-    return id;
-  }
 
   /** Returns the source as it is spelled in Setup. */
   async source(name: string): Promise<string> {
@@ -119,36 +85,6 @@ class Lookups {
 
 /* --------------------------------------------------------------------- helpers */
 
-function required(values: Values, label: string): string {
-  const value = text(values[label]);
-  if (!value) throw new RowError(`${label} is empty`);
-  return value;
-}
-
-function oneOf<T extends string>(value: string | null, allowed: readonly T[], label: string): T | null {
-  if (!value) return null;
-  const match = allowed.find((a) => a.toLowerCase() === value.toLowerCase());
-  if (!match) throw new RowError(`${label} "${value}" should be one of: ${allowed.join(", ")}`);
-  return match;
-}
-
-function email(values: Values, label: string): string | null {
-  const value = text(values[label]);
-  if (value && !EMAIL_PATTERN.test(value)) throw new RowError(`${label} "${value}" isn't an email address`);
-  return value;
-}
-
-function date(values: Values, label: string): string | null {
-  const value = isoDate(values[label]);
-  if (value === undefined) throw new RowError(`${label} "${values[label]}" isn't a date (use 2026-03-14)`);
-  return value;
-}
-
-/** Yes/No cell, or null when empty so an existing value is kept. */
-function optionalYesNo(values: Values, label: string): boolean | null {
-  return text(values[label]) ? yesNo(values[label]) : null;
-}
-
 async function findProspect(lookups: Lookups, values: Values): Promise<ProspectRef> {
   const code = required(values, "Prospect Code");
   const prospect = await lookups.prospect(code);
@@ -166,9 +102,7 @@ async function saveGeneral(client: PoolClient, lookups: Lookups, user: ImportUse
 
   const status = oneOf(text(values["Status"]), STATUSES, "Status");
   const priority = oneOf(text(values["Priority"]), PRIORITIES, "Priority");
-  const dealValue = number(values["Estimated Deal Value"]);
-  if (Number.isNaN(dealValue)) throw new RowError(`Estimated Deal Value "${values["Estimated Deal Value"]}" isn't a number`);
-  if (dealValue !== null && dealValue < 0) throw new RowError("Estimated Deal Value can't be below 0");
+  const dealValue = amount(values, "Estimated Deal Value");
 
   const currencyCode = text(values["Currency"]);
   const vatName = text(values["VAT Business Group"]);
@@ -238,32 +172,6 @@ async function saveGeneral(client: PoolClient, lookups: Lookups, user: ImportUse
     lookups.remember(code, { ...existing, status: finalStatus });
   }
   return code;
-}
-
-/**
- * Imported codes like PT0042 would clash with the next numbers the system hands out,
- * so move the prospect number series past the highest imported one.
- */
-async function moveNumberSeriesPast(client: PoolClient, companyId: string, codes: string[]) {
-  if (!codes.length) return;
-  const { rows } = await client.query<{ id: string; prefix: string | null; suffix: string | null; current_value: number }>(
-    `SELECT id, prefix, suffix, current_value FROM sequences WHERE company_id = $1 AND module = 'prospect' FOR UPDATE`,
-    [companyId],
-  );
-  const series = rows[0];
-  if (!series) return;
-  const prefix = (series.prefix ?? "").toUpperCase();
-  const suffix = (series.suffix ?? "").toUpperCase();
-  let highest = series.current_value;
-  for (const raw of codes) {
-    const code = raw.toUpperCase();
-    if (!code.startsWith(prefix) || !code.endsWith(suffix)) continue;
-    const middle = code.slice(prefix.length, code.length - suffix.length);
-    if (/^\d+$/.test(middle)) highest = Math.max(highest, Number(middle));
-  }
-  if (highest > series.current_value) {
-    await client.query(`UPDATE sequences SET current_value = $2 WHERE id = $1`, [series.id, highest]);
-  }
 }
 
 /* --------------------------------------------------------------------- Contact */
@@ -381,110 +289,31 @@ async function saveNote(client: PoolClient, lookups: Lookups, user: ImportUser, 
   );
 }
 
-/* --------------------------------------------------------------------- batch */
+/* --------------------------------------------------------------------- run */
 
-/** Turns a database error into words someone filling in a spreadsheet can act on. */
-function explain(error: unknown): string {
-  if (error instanceof RowError) return error.message;
-  const code = (error as { code?: string }).code;
-  if (code === "22001") return "One of the cells is too long for where it is saved";
-  if (code === "23505") return "This would make a duplicate (for example a second main contact or address)";
-  if (code === "23514") return "One of the values isn't allowed here";
-  console.error("Prospect import row failed:", error);
-  return "This row couldn't be saved. Check its values and try again.";
-}
-
-/** How the route keeps the import in touch with the person watching it. */
-export interface ImportRunEvents {
-  progress: (done: number) => void;
-  /** Every row went in; the import is being made final and can no longer be cancelled. */
-  saving: () => void;
-  /** True once the person has cancelled (or closed the connection). */
-  isCancelled: () => boolean;
-}
-
-/**
- * Saves the whole file in one transaction: every row goes in, or none do.
- * Rows are still tried one by one (savepoints) so that every problem row can be reported,
- * not just the first – then everything is rolled back.
- */
-export async function importProspectRows(
+/** Saves the whole file: every row, or none (see shared.ts). */
+export function importProspectRows(
   target: ProspectImportTarget,
   rows: ImportRow[],
   user: ImportUser,
   events: ImportRunEvents,
 ): Promise<ImportResult> {
-  // Same checks the page ran, in case the file was changed or the page skipped them.
-  const template = findTemplate(target);
-  const cellProblems = template ? checkRows(rows, template) : [];
-  if (cellProblems.length) return { status: "rejected", problems: cellProblems };
-
-  const client = await pool.connect();
-  const problems: ImportRowProblem[] = [];
-  const savedCodes: string[] = [];
-  let open = false;
-
-  try {
-    await client.query("BEGIN");
-    open = true;
+  return runAllOrNothing(target, rows, events, (client) => {
     const lookups = new Lookups(client, user.companyId);
-
-    for (const [index, row] of rows.entries()) {
-      if (events.isCancelled()) {
-        await client.query("ROLLBACK");
-        open = false;
-        return { status: "cancelled" };
-      }
-
-      await client.query("SAVEPOINT import_row");
-      try {
+    const savedCodes: string[] = [];
+    return {
+      save: async (row) => {
         if (target === "crm_general") savedCodes.push(await saveGeneral(client, lookups, user, row.values));
         else if (target === "crm_contact") await saveContact(client, lookups, user, row.values);
         else if (target === "crm_location") await saveLocation(client, lookups, user, row.values);
         else await saveNote(client, lookups, user, row.values);
-        await client.query("RELEASE SAVEPOINT import_row");
-      } catch (error) {
-        await client.query("ROLLBACK TO SAVEPOINT import_row");
-        problems.push({ rowNumber: row.rowNumber, message: explain(error) });
-        // A failed General row may have been remembered as saved; forget it so later rows look it up again.
-        if (target === "crm_general") {
-          const code = text(row.values["Prospect Code"]);
-          if (code) lookups.forget(code);
-        }
-      }
-      events.progress(index + 1);
-    }
-
-    if (problems.length) {
-      await client.query("ROLLBACK");
-      open = false;
-      return { status: "rejected", problems };
-    }
-
-    events.saving();
-    if (events.isCancelled()) {
-      await client.query("ROLLBACK");
-      open = false;
-      return { status: "cancelled" };
-    }
-    await moveNumberSeriesPast(client, user.companyId, savedCodes);
-    await client.query("COMMIT");
-    open = false;
-    return { status: "imported", imported: rows.length };
-  } catch (error) {
-    if (open) await client.query("ROLLBACK").catch(() => undefined);
-    throw error;
-  } finally {
-    client.release();
-  }
-}
-
-function findTemplate(targetKey: string): ImportTemplate | undefined {
-  for (const group of MIGRATION_GROUPS) {
-    for (const section of group.sections) {
-      const found = section.targets.find((t) => t.key === targetKey);
-      if (found) return found.template;
-    }
-  }
-  return undefined;
+      },
+      // A failed General row may have been remembered as saved; forget it so later rows look it up again.
+      rowFailed: (row) => {
+        const code = target === "crm_general" ? text(row.values["Prospect Code"]) : null;
+        if (code) lookups.forget(code);
+      },
+      finish: () => moveNumberSeriesPast(client, user.companyId, "prospect", savedCodes),
+    };
+  });
 }

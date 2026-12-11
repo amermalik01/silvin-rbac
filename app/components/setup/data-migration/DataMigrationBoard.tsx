@@ -157,7 +157,7 @@ export default function DataMigrationBoard() {
       target={target}
       icon={showGroupIcon ? group.icon : undefined}
       canImport={can(`${group.permissionModule}.create`)}
-      ready={!!group.importUrl}
+      ready={!!group.importUrl && !target.comingSoon}
       onOpen={() => setOpen({ group, target })}
     />
   );
@@ -203,7 +203,7 @@ export default function DataMigrationBoard() {
           subtitle={open.target.description}
           template={open.target.template}
           canImport={can(`${open.group.permissionModule}.create`)}
-          onImport={open.group.importUrl ? apiRunner(open.group.importUrl, open.target.key) : notReady(open.group.title)}
+          onImport={open.group.importUrl && !open.target.comingSoon ? apiRunner(open.group.importUrl, open.target.key) : notReady(open.group.title)}
         />
       )}
     </div>

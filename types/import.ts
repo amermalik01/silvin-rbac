@@ -70,6 +70,8 @@ export interface MigrationTarget {
   /** What it brings in, in plain words. */
   description: string;
   template: ImportTemplate;
+  /** True while this one tile can't import yet, even though the rest of its group can. */
+  comingSoon?: boolean;
 }
 
 export interface MigrationSection {
