@@ -4,7 +4,9 @@
 
 import * as XLSX from "xlsx";
 
-import type { ImportColumn, ImportRow, ImportRowProblem, ImportTemplate } from "@/types/import";
+import { MAX_CELL_LENGTH, type ImportColumn, type ImportRow, type ImportRowProblem, type ImportTemplate } from "@/types/import";
+
+export { checkRows } from "@/lib/import/check";
 
 export const ACCEPTED_FILES = ".xlsx,.xls,.csv";
 const ACCEPTED_EXT = /\.(xlsx|xls|csv)$/i;
@@ -47,13 +49,25 @@ function helpText(column: ImportColumn): string {
     : column.kind === "email" ? "An email address."
     : column.kind === "yesno" ? "Yes or No."
     : "";
-  return [column.hint, kind].filter(Boolean).join(" ");
+  const max = column.maxLength ?? MAX_CELL_LENGTH;
+  const length = max < MAX_CELL_LENGTH ? `${max} characters at most.` : "";
+  return [column.hint, kind, length].filter(Boolean).join(" ");
 }
 
 /* ------------------------------------------------------------------- read a file */
 
+/** A column in the file that won't be imported: not in the template, or with no header at all. */
+export interface IgnoredColumn {
+  /** Spreadsheet letter, e.g. "H". */
+  letter: string;
+  /** Its header, or null when the header cell is empty. */
+  header: string | null;
+  /** Rows that have something in this column. */
+  rows: number[];
+}
+
 export type ReadResult =
-  | { ok: true; rows: ImportRow[]; missingColumns: string[]; extraColumns: string[] }
+  | { ok: true; rows: ImportRow[]; missingColumns: string[]; ignoredColumns: IgnoredColumn[] }
   | { ok: false; message: string };
 
 /** Reads the first sheet (or the "Fill in here" sheet) and lines its columns up with the template. */
@@ -83,9 +97,21 @@ export async function readImportFile(file: File, template: ImportTemplate): Prom
     if (h && !position.has(normalise(h))) position.set(normalise(h), i);
   });
 
-  const known = new Set(template.columns.map((c) => normalise(c.label)));
+  const used = new Set(template.columns.map((c) => position.get(normalise(c.label))).filter((i): i is number => i !== undefined));
   const missingColumns = template.columns.filter((c) => c.required && !position.has(normalise(c.label))).map((c) => c.label);
-  const extraColumns = headers.filter((h) => h && !known.has(normalise(h)) && normalise(h) !== "whattofix");
+
+  // Every column we won't read, with the rows that have something in it, so the person knows what is left behind.
+  const ignored = new Map<number, IgnoredColumn>();
+  const ignore = (index: number) => {
+    if (!ignored.has(index)) {
+      const header = headers[index] ?? "";
+      ignored.set(index, { letter: XLSX.utils.encode_col(index), header: header || null, rows: [] });
+    }
+    return ignored.get(index) as IgnoredColumn;
+  };
+  headers.forEach((h, i) => {
+    if (h && !used.has(i) && normalise(h) !== "whattofix") ignore(i);
+  });
 
   const rows: ImportRow[] = [];
   grid.slice(headerIndex + 1).forEach((cells, i) => {
@@ -99,71 +125,39 @@ export async function readImportFile(file: File, template: ImportTemplate): Prom
       values[c.label] = value;
     });
 
-    if (!empty) rows.push({ rowNumber: headerIndex + i + 2, values });
+    const rowNumber = headerIndex + i + 2;
+    cells.forEach((cell, at) => {
+      if (used.has(at) || String(cell ?? "").trim() === "") return;
+      if (normalise(headers[at] ?? "") === "whattofix") return;
+      ignore(at).rows.push(rowNumber);
+      empty = false;
+    });
+
+    if (!empty) rows.push({ rowNumber, values });
   });
 
-  return { ok: true, rows, missingColumns, extraColumns };
-}
-
-/* ------------------------------------------------------------------ check rows */
-
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const YES_NO = new Set(["yes", "no", "y", "n", "true", "false", "1", "0"]);
-
-function isDate(value: string): boolean {
-  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(value);
-  const uk = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(value);
-  const [y, m, d] = iso ? [iso[1], iso[2], iso[3]] : uk ? [uk[3], uk[2], uk[1]] : [];
-  if (!y) return false;
-  const date = new Date(Number(y), Number(m) - 1, Number(d));
-  return date.getMonth() === Number(m) - 1 && date.getDate() === Number(d);
-}
-
-function cellProblem(column: ImportColumn, value: string): string | null {
-  if (!value) return column.required ? `${column.label} is empty` : null;
-
-  switch (column.kind) {
-    case "number":
-      return Number.isFinite(Number(value.replace(/[,£$€\s]/g, ""))) ? null : `${column.label} "${value}" isn't a number`;
-    case "date":
-      return isDate(value) ? null : `${column.label} "${value}" isn't a date (use 2026-03-14)`;
-    case "email":
-      return EMAIL.test(value) ? null : `${column.label} "${value}" isn't an email address`;
-    case "yesno":
-      return YES_NO.has(value.toLowerCase()) ? null : `${column.label} should be Yes or No`;
-    default:
-      return null;
-  }
-}
-
-/** Every problem in a row, joined into one readable line. Empty array = the row is fine. */
-export function checkRows(rows: ImportRow[], template: ImportTemplate): ImportRowProblem[] {
-  const problems: ImportRowProblem[] = [];
-
-  rows.forEach((row) => {
-    const found = template.columns
-      .map((c) => cellProblem(c, row.values[c.label] ?? ""))
-      .filter((p): p is string => p !== null);
-    if (found.length) problems.push({ rowNumber: row.rowNumber, message: found.join("; ") });
-  });
-
-  return problems;
+  const ignoredColumns = [...ignored.entries()].sort(([a], [b]) => a - b).map(([, c]) => c);
+  return { ok: true, rows, missingColumns, ignoredColumns };
 }
 
 /* ---------------------------------------------------------- download the problems */
 
-/** The rows that need fixing, with a "What to fix" column, ready to correct and import again. */
-export function downloadProblemRows(template: ImportTemplate, rows: ImportRow[], problems: ImportRowProblem[]): void {
-  const byRow = new Map(problems.map((p) => [p.rowNumber, p.message]));
+/**
+ * The whole file back, with a "What to fix" column filled in on the rows that need it,
+ * ready to correct and import again. (Imports are all-or-nothing, so the whole file goes in again.)
+ */
+export function downloadRowsToFix(template: ImportTemplate, rows: ImportRow[], problems: ImportRowProblem[]): void {
+  const byRow = new Map<number, string>();
+  problems.forEach((p) => byRow.set(p.rowNumber, byRow.has(p.rowNumber) ? `${byRow.get(p.rowNumber)}; ${p.message}` : p.message));
   const labels = template.columns.map((c) => c.label);
 
   const sheet = XLSX.utils.aoa_to_sheet([
     [...labels, "What to fix"],
-    ...rows.filter((r) => byRow.has(r.rowNumber)).map((r) => [...labels.map((l) => r.values[l] ?? ""), byRow.get(r.rowNumber) ?? ""]),
+    ...rows.map((r) => [...labels.map((l) => r.values[l] ?? ""), byRow.get(r.rowNumber) ?? ""]),
   ]);
   sheet["!cols"] = [...labels.map((l) => ({ wch: Math.max(14, l.length + 4) })), { wch: 60 }];
 
   const book = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(book, sheet, DATA_SHEET);
-  XLSX.writeFile(book, `${template.fileName} - rows to fix.xlsx`);
+  XLSX.writeFile(book, `${template.fileName} - with what to fix.xlsx`);
 }

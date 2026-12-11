@@ -13,7 +13,12 @@ export interface ImportColumn {
   example?: string;
   /** One short line for someone who has never seen the system, e.g. "Must match a Unit of Measure code". */
   hint?: string;
+  /** Longest text the cell may hold. Defaults to MAX_CELL_LENGTH. */
+  maxLength?: number;
 }
+
+/** Longest text any cell may hold when its column sets no limit of its own. */
+export const MAX_CELL_LENGTH = 5000;
 
 export interface ImportTemplate {
   /** Download name without the extension, e.g. "Customer contacts". */
@@ -32,18 +37,30 @@ export interface ImportRowProblem {
   message: string;
 }
 
-export interface ImportOutcome {
-  imported: number;
-  failed: ImportRowProblem[];
-}
-
 /** Called while rows are being imported; `done` counts rows finished so far. */
 export type ImportProgress = (done: number) => void;
 
+/**
+ * How an import ended. Imports are all-or-nothing: unless every row is saved,
+ * nothing is saved.
+ */
+export type ImportResult =
+  | { status: "imported"; imported: number }
+  /** Some rows couldn't be saved, so nothing was saved. */
+  | { status: "rejected"; problems: ImportRowProblem[] }
+  /** The person cancelled, so nothing was saved. */
+  | { status: "cancelled" };
+
+/**
+ * Saves the rows. `signal` aborts when the person cancels; the runner must then undo
+ * everything and resolve with { status: "cancelled" }. Throw only for unexpected failures.
+ * `saving` is called once every row is in and the import is being made final –
+ * from then on it can no longer be cancelled.
+ */
 export type ImportRunner = (
   rows: ImportRow[],
-  progress: ImportProgress,
-) => Promise<ImportOutcome>;
+  events: { progress: ImportProgress; saving: () => void; signal: AbortSignal },
+) => Promise<ImportResult>;
 
 /* ---------------------------------------------------------------- data migration page */
 
@@ -68,6 +85,8 @@ export interface MigrationGroup {
   permissionModule: string;
   /** One plain-words hint, e.g. "Contacts are matched to a customer by its Customer Code." */
   tip?: string;
+  /** API that saves this group's rows. Without it the import isn't switched on yet. */
+  importUrl?: string;
   sections: MigrationSection[];
 }
 
@@ -80,3 +99,10 @@ export interface MigrationCategory {
   /** MigrationGroup keys, in the order they are shown. */
   groups: string[];
 }
+
+/** One line of an import API's streamed reply (newline-delimited JSON). */
+export type ImportStreamMessage =
+  | { type: "progress"; done: number }
+  | { type: "saving" }
+  | { type: "result"; result: ImportResult }
+  | { type: "error"; message: string };
