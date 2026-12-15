@@ -29,7 +29,11 @@ export type ImportListKey =
   | "employees"
   | "sales_payment_terms"
   | "sales_payment_methods"
-  | "sales_posting_groups";
+  | "sales_posting_groups"
+  | "uoms"
+  | "item_categories"
+  | "item_brands"
+  | "vat_product_groups";
 
 /** The values of each setup list, as the import API sends them for the template. */
 export type ImportLists = Partial<Record<ImportListKey, string[]>>;

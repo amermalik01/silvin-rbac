@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { pool } from "@/lib/db";
 import { getCompanyId } from "@/lib/auth/getCompanyId";
 import { ItemSchema, ItemWarehouseSchema } from "@/lib/validations/item.schema";
+import { isItemCodeTaken, itemCodeTakenMessage } from "@/lib/services/inventory/item-code";
 import { z } from "zod";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
@@ -755,6 +756,9 @@ export async function PUT(req: Request, { params }: Props) {
       );
     } catch (err: unknown) {
       await client.query("ROLLBACK");
+      if (isItemCodeTaken(err)) {
+        return NextResponse.json({ error: itemCodeTakenMessage(null) }, { status: 409 });
+      }
       console.error("PUT Item Transaction Fatal Error:", err);
       return NextResponse.json(
         {

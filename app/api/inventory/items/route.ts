@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { pool } from "@/lib/db";
 import { getCompanyId } from "@/lib/auth/getCompanyId";
 import { ItemSchema, ItemWarehouseSchema } from "@/lib/validations/item.schema";
+import { isItemCodeTaken, itemCodeTakenMessage } from "@/lib/services/inventory/item-code";
 import { z } from "zod";
 
 type ItemWarehouseInput = z.infer<typeof ItemWarehouseSchema>;
@@ -377,6 +378,10 @@ export async function POST(req: Request) {
       );
     } catch (txErr) {
       await client.query("ROLLBACK");
+      if (isItemCodeTaken(txErr)) {
+        const code = typeof rawBody?.item_code === "string" ? rawBody.item_code : rawBody?.item?.item_code;
+        return NextResponse.json({ error: itemCodeTakenMessage(typeof code === "string" ? code : null) }, { status: 409 });
+      }
       console.error("Transaction failure trace: ", txErr);
       return NextResponse.json(
         {

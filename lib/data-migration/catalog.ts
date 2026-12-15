@@ -28,11 +28,14 @@ const tabbedTarget = (key: string, label: string, description: string, fileName:
 export const PROSPECT_STATUSES = ["New", "Contacted", "Interested", "Qualified", "Proposal", "Negotiation", "Lost"] as const;
 export const PROSPECT_PRIORITIES = ["Low", "Medium", "High"] as const;
 export const CUSTOMER_STATUSES = ["Active", "Inactive", "Suspended"] as const;
+export const ITEM_TYPES = ["Inventory", "Service"] as const;
 
 /** Links a row on the other tabs to its prospect on the General tab. */
 const linkCode = (noun: string, example: string) =>
   req("Previous Code", { maxLength: 100, example, hint: `The ${noun}'s Previous Code, exactly as on the General tab.` });
 const previousCode = linkCode("prospect", "OLD-1001");
+/** Links a row on the Purchase and Sales tabs to its item. */
+const itemName = req("Item Name", { maxLength: 255, example: "Hygge Soro Blue", hint: "The item's name, exactly as on the General tab." });
 /** Links a row on the other customer tabs to its customer. */
 const customerCode = req("Customer Email", { kind: "email", maxLength: 255, example: "info@hyggebikes.co.uk", hint: "The customer's email, exactly as on the General tab." });
 
@@ -465,94 +468,61 @@ export const MIGRATION_GROUPS: MigrationGroup[] = [
     icon: "solar:box-minimalistic-linear",
     permissionModule: "dm_items",
     importUrl: "/api/setup/data-migration/items",
-    tip: "Import Item first. Units, prices and warehouses are matched to an item by its Item Code.",
+    tip: "One file with the item form's three tabs. Purchase and Sales rows are linked to an item by its Item Name.",
     sections: [
       {
-        title: "Item",
+        title: "Items",
         targets: [
-          target("items", "Item", "The products you buy and sell.", "Items", [
-            req("Item Code", { maxLength: 50, example: "IT0001", hint: "Your own code for it. Importing the same code again updates that item." }),
-            req("Item Name", { maxLength: 255, example: "Hygge Soro Blue" }),
-            col("Description", { example: "City e-bike, 7 speed" }),
-            col("Barcode", { maxLength: 100, example: "5012345678900" }),
-            col("Status", { example: "Active", hint: "Active or Inactive. Empty means Active." }),
-            req("Base Unit", { example: "PC", hint: "The unit stock is counted in, by code or name. It can't be changed later by import." }),
-            col("Category", { example: "Bikes", hint: "Category code or name." }),
-            col("Brand", { example: "Hygge Bikes", hint: "Brand code or name." }),
-            col("VAT Product Group", { example: "Standard" }),
-            col("Inventory Posting Group", { example: "UK Postings" }),
-            col("Costing Method", { example: "FIFO", hint: "FIFO, LIFO, Weighted Average or Standard. Empty means FIFO." }),
-            col("Standard Sales Price", { kind: "number", example: "649" }),
-            col("Minimum Sales Price", { kind: "number", example: "599" }),
-            col("Standard Purchase Price", { kind: "number", example: "380" }),
-            col("Reorder Qty", { kind: "number", example: "10" }),
-            col("Minimum Qty", { kind: "number", example: "5" }),
-            col("Maximum Qty", { kind: "number", example: "50" }),
-            col("HS Code", { maxLength: 100, example: "8711600010" }),
-            col("Weight", { kind: "number", example: "22" }),
-            col("Net Weight", { kind: "number", example: "22" }),
-            col("Gross Weight", { kind: "number", example: "27" }),
-            col("Length", { kind: "number", example: "180" }),
-            col("Width", { kind: "number", example: "60" }),
-            col("Height", { kind: "number", example: "110" }),
-            col("Volume", { kind: "number", example: "1.19" }),
-            col("Track Stock", { kind: "yesno", example: "Yes", hint: "Empty means Yes." }),
-            col("Allow Negative Stock", { kind: "yesno", example: "No" }),
-            col("Serial Numbers", { kind: "yesno", example: "Yes" }),
-            col("Batch Numbers", { kind: "yesno", example: "No" }),
-            col("Expiry Dates", { kind: "yesno", example: "No" }),
-          ]),
-          target("item_uoms", "Item Hierarchy of Unit of Measure", "Other units an item comes in, e.g. a pallet of 20.", "Item Units of Measure", [
-            req("Item Code", { example: "IT0001", hint: "Must match a code you imported in Item." }),
-            req("Unit", { example: "PL", hint: "Unit code or name. Not the item's base unit." }),
-            req("Quantity in Base Unit", { kind: "number", example: "20", hint: "How many base units are in one of these." }),
-            col("Barcode", { maxLength: 100, example: "5012345678917" }),
-            col("Purchase Unit", { kind: "yesno", example: "Yes", hint: "Yes if you buy the item in this unit." }),
-            col("Sales Unit", { kind: "yesno", example: "No", hint: "Yes if you sell the item in this unit." }),
-            col("Length", { kind: "number", example: "120" }),
-            col("Width", { kind: "number", example: "100" }),
-            col("Height", { kind: "number", example: "180" }),
-            col("Weight", { kind: "number", example: "480" }),
-            col("Volume", { kind: "number", example: "2.16" }),
-          ]),
-          soon(target("item_purchase_costs", "Item Purchase Cost", "What each supplier charges you.", "Item Purchase Costs", [
-            req("Item Code", { example: "IT0001" }),
-            req("Supplier Code", { example: "SU0001" }),
-            req("Unit Cost", { kind: "number", example: "380" }),
-            col("Currency", { example: "GBP" }),
-            col("Valid From", { kind: "date", example: "2026-01-01" }),
-          ])),
-          target("item_sales_prices", "Item Sales Price", "Customer price lists and the items on them.", "Item Sales Prices", [
-            req("Price List Name", { maxLength: 255, example: "Trade Prices 2027", hint: "Rows with the same customer, name and dates go on one price list." }),
-            req("Customer Code", { example: "CU0001" }),
-            req("Start Date", { kind: "date", example: "2027-01-01" }),
-            req("End Date", { kind: "date", example: "2027-12-31" }),
-            col("Currency", { example: "GBP", hint: "Empty means the customer's currency." }),
-            col("Offer Method", { example: "Fixed Price", hint: "Fixed Price or one of your sales offer methods. Empty means Fixed Price." }),
-            req("Item Code", { example: "IT0001" }),
-            col("Unit", { example: "PC", hint: "Empty means the item's sales unit." }),
-            col("Standard Price", { kind: "number", example: "649", hint: "Empty means the item's standard sales price." }),
-            req("Offered Price", { kind: "number", example: "599" }),
-            col("Minimum Order Qty", { kind: "number", example: "1", hint: "Empty means 1." }),
-            col("Maximum Order Qty", { kind: "number", example: "100" }),
-          ]),
-          target("item_warehouses", "Item Warehouse", "Which warehouses stock each item, and what storing it costs.", "Item Warehouses", [
-            req("Item Code", { example: "IT0001" }),
-            req("Warehouse", { example: "WRH0001", hint: "Warehouse code or name." }),
-            col("Location", { example: "Loc 2", hint: "A location inside that warehouse, by code or name. Empty means the whole warehouse." }),
-            col("Default", { kind: "yesno", example: "Yes", hint: "Yes for the item's main warehouse. Only one per item." }),
-            col("Unit of Measure", { maxLength: 50, example: "Pcs", hint: "Empty means the warehouse's own." }),
-            col("Cost Frequency", { maxLength: 50, example: "Weekly", hint: "Empty means the warehouse's own." }),
-            col("Currency", { example: "GBP", hint: "Empty means the warehouse's own." }),
-            col("Cost", { kind: "number", example: "1.50" }),
-            col("Start Date", { kind: "date", example: "2027-01-01", hint: "Empty means today." }),
-            col("Comments", { example: "Top racking only." }),
-          ]),
-          soon(target("item_margins", "Item Marginal Analysis", "Target margins per item.", "Item Margins", [
-            req("Item Code", { example: "IT0001" }),
-            req("Target Margin %", { kind: "number", example: "35" }),
-            col("Minimum Margin %", { kind: "number", example: "20" }),
-          ])),
+          tabbedTarget(
+            "items",
+            "Items",
+            "The products you buy and sell, with their purchase and sales details, all in one file.",
+            "Items",
+            [
+              {
+                name: "General",
+                required: true,
+                columns: [
+                  col("Item Code", { maxLength: 50, example: "IT0018", hint: "Leave empty to get the next number, like ticking Auto on the item form. Or type your own; each code can be used once. Importing the same code again updates that item." }),
+                  req("Item Name", { maxLength: 255, example: "Hygge Soro Blue", hint: "Each item needs its own name. The Purchase and Sales tabs use it to find this item." }),
+                  col("Category", { list: "item_categories", example: "Bikes" }),
+                  col("Brand", { list: "item_brands", example: "Hygge Bikes" }),
+                  col("Item Type", { options: ITEM_TYPES, example: "Inventory", hint: "Empty means Inventory." }),
+                  col("VAT Rate", { list: "vat_product_groups", example: "Standard" }),
+                  req("Base UOM", { list: "uoms", example: "Piece", hint: "The unit stock is counted in. It can't be changed later by import." }),
+                  col("Reorder Point", { kind: "number", example: "10" }),
+                  col("Net Weight", { kind: "number", example: "22", hint: "In kg." }),
+                  col("Gross Weight", { kind: "number", example: "27", hint: "In kg." }),
+                  col("Height", { kind: "number", example: "110", hint: "In cm." }),
+                  col("Width", { kind: "number", example: "60", hint: "In cm." }),
+                  col("Length", { kind: "number", example: "180", hint: "In cm." }),
+                ],
+              },
+              {
+                name: "Purchase",
+                columns: [
+                  itemName,
+                  col("Purchase UOM", { list: "uoms", example: "Piece", hint: "Empty means the Base UOM." }),
+                  col("Purchase Price", { kind: "number", example: "380" }),
+                ],
+              },
+              {
+                name: "Sales",
+                columns: [
+                  itemName,
+                  col("Sales UOM", { list: "uoms", example: "Piece", hint: "Empty means the Base UOM." }),
+                  col("Standard Price", { kind: "number", example: "649" }),
+                  col("Min. Sales Price", { kind: "number", example: "599", hint: "Can't be above the Standard Price." }),
+                ],
+              },
+            ],
+            [
+              "Start with the General tab: one row per item, each with its own Item Name.",
+              "Leave Item Code empty and the item gets the next number (e.g. IT0018) automatically, or type your own code.",
+              "On the Purchase and Sales tabs, put the same Item Name on each row to link it to its item.",
+              "Costing method and standard cost are set company-wide, so they aren't in this file.",
+            ],
+          ),
         ],
       },
     ],
@@ -616,7 +586,7 @@ export const MIGRATION_CATEGORIES: MigrationCategory[] = [
     key: "items",
     title: "Items",
     icon: "solar:box-minimalistic-linear",
-    description: "The products you buy and sell, with their units, prices and costs.",
+    description: "The products you buy and sell, with their purchase and sales prices.",
     groups: ["items"],
   },
   {

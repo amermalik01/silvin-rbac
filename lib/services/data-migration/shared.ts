@@ -102,6 +102,10 @@ const SETUP_LIST_SQL: Record<ImportListKey, string> = {
   sales_payment_methods: `SELECT id, name AS key FROM payment_method
                             WHERE company_id = $1 AND module_type = 'sales' AND COALESCE(is_active, TRUE)`,
   sales_posting_groups: `SELECT id, name AS key FROM sales_posting_groups WHERE company_id = $1`,
+  uoms: `SELECT id, name AS key FROM uoms WHERE company_id = $1 AND COALESCE(status::text, '1') = '1'`,
+  item_categories: `SELECT id, name AS key FROM item_categories WHERE company_id = $1 AND COALESCE(status::text, '1') = '1'`,
+  item_brands: `SELECT id, name AS key FROM item_brands WHERE company_id = $1 AND COALESCE(status::text, '1') = '1'`,
+  vat_product_groups: `SELECT id, name AS key FROM vat_product_posting_groups WHERE company_id = $1 AND is_active = TRUE`,
 };
 
 /** Values for template dropdowns, sorted, without blanks or repeats. */
