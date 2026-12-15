@@ -12,7 +12,7 @@ import { pool } from "@/lib/db";
 import { MIGRATION_GROUPS } from "@/lib/data-migration/catalog";
 import { checkRows } from "@/lib/import/check";
 import { EMAIL_PATTERN, isoDate, number, text, yesNo } from "@/lib/import/values";
-import type { ImportResult, ImportRow, ImportRowProblem, ImportTemplate } from "@/types/import";
+import type { ImportListKey, ImportLists, ImportResult, ImportRow, ImportRowProblem, ImportTemplate } from "@/types/import";
 
 export type Values = Record<string, string>;
 
@@ -84,6 +84,30 @@ export function website(values: Values, label: string): string | null {
 
 /* ------------------------------------------------------------------ setup lookups */
 
+/**
+ * The setup values an import accepts, as `key` (what goes in the spreadsheet) and `id`.
+ * Imports match against these, and template dropdowns are filled from them, so the two always agree.
+ */
+const SETUP_LIST_SQL: Record<ImportListKey, string> = {
+  sources: `SELECT id, name AS key FROM crm_sources WHERE company_id = $1`,
+  currencies: `SELECT c.id, c.code AS key
+                 FROM currencies c
+                 JOIN company_currencies cc ON cc.currency_id = c.id AND cc.company_id = $1 AND cc.status = 1
+                WHERE c.status = 1`,
+  vat_business_groups: `SELECT id, name AS key FROM vat_business_posting_groups WHERE company_id = $1 AND is_active = TRUE`,
+};
+
+/** Values for template dropdowns, sorted, without blanks or repeats. */
+export async function loadImportLists(companyId: string, keys: readonly ImportListKey[]): Promise<ImportLists> {
+  const lists: ImportLists = {};
+  for (const key of keys) {
+    const { rows } = await pool.query<{ key: string | null }>(SETUP_LIST_SQL[key], [companyId]);
+    const values = rows.map((r) => (r.key ?? "").trim()).filter(Boolean);
+    lists[key] = [...new Set(values)].sort((a, b) => a.localeCompare(b));
+  }
+  return lists;
+}
+
 /** Setup lists (currencies, VAT groups, …) loaded once per import and matched by name or code. */
 export class SetupLookups {
   private cache = new Map<string, Map<string, string>>();
@@ -110,20 +134,27 @@ export class SetupLookups {
   currency(code: string): Promise<string> {
     return this.find(
       "currency",
-      `SELECT c.id, c.code AS key
-         FROM currencies c
-         JOIN company_currencies cc ON cc.currency_id = c.id AND cc.company_id = $1 AND cc.status = 1
-        WHERE c.status = 1`,
+      SETUP_LIST_SQL.currencies,
       [this.companyId],
       code,
       `Currency "${code}" isn't one of your currencies. Use a code like GBP, or leave it empty.`,
     );
   }
 
+  source(name: string): Promise<string> {
+    return this.find(
+      "source",
+      SETUP_LIST_SQL.sources,
+      [this.companyId],
+      name,
+      `Source "${name}" isn't set up. Add it in Setup › Sales › Sources, or leave it empty.`,
+    );
+  }
+
   vatGroup(name: string): Promise<string> {
     return this.find(
       "vat",
-      `SELECT id, name AS key FROM vat_business_posting_groups WHERE company_id = $1 AND is_active = TRUE`,
+      SETUP_LIST_SQL.vat_business_groups,
       [this.companyId],
       name,
       `VAT Business Group "${name}" isn't set up. Check the name, or leave it empty.`,
@@ -246,7 +277,7 @@ export async function runAllOrNothing(
         await client.query("RELEASE SAVEPOINT import_row");
       } catch (error) {
         await client.query("ROLLBACK TO SAVEPOINT import_row");
-        problems.push({ rowNumber: row.rowNumber, message: explain(error) });
+        problems.push({ sheet: row.sheet, rowNumber: row.rowNumber, message: explain(error) });
         saver.rowFailed?.(row);
       }
       events.progress(index + 1);

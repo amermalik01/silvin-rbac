@@ -11,9 +11,19 @@ import { Icon } from "@iconify/react";
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { rowList } from "@/lib/import/check";
-import { ACCEPTED_FILES, checkRows, downloadRowsToFix, downloadTemplate, readImportFile, type IgnoredColumn } from "@/lib/import/excel";
-import type { ImportRow, ImportRowProblem, ImportRunner, ImportTemplate } from "@/types/import";
+import { allColumns, rowList, sheetOf } from "@/lib/import/check";
+import {
+  ACCEPTED_FILES,
+  checkRows,
+  downloadRowsToFix,
+  downloadTemplate,
+  hasTabs,
+  readImportFile,
+  rowKey,
+  rowName,
+  type IgnoredColumn,
+} from "@/lib/import/excel";
+import type { ImportLists, ImportRow, ImportRowProblem, ImportRunner, ImportTemplate } from "@/types/import";
 
 type Step =
   | { name: "pick"; error?: string }
@@ -25,6 +35,7 @@ type Step =
       problems: ImportRowProblem[];
       missingColumns: string[];
       ignoredColumns: IgnoredColumn[];
+      ignoredSheets: string[];
     }
   | { name: "importing"; total: number; done: number; finishing: boolean; confirmCancel: boolean; cancelling: boolean }
   | { name: "done"; imported: number }
@@ -44,6 +55,8 @@ export interface ExcelImportDialogProps {
   onImport: ImportRunner;
   canImport?: boolean;
   maxRows?: number;
+  /** Your Setup values for the template's dropdowns (sources, currencies, …), fetched when it is downloaded. */
+  loadLists?: () => Promise<ImportLists>;
 }
 
 const STEPS = ["Get the template", "Fill it in", "Choose the file", "Import"];
@@ -60,8 +73,10 @@ export default function ExcelImportDialog({
   onImport,
   canImport = true,
   maxRows = 5000,
+  loadLists,
 }: ExcelImportDialogProps) {
   const [step, setStep] = useState<Step>({ name: "pick" });
+  const [preparing, setPreparing] = useState(false);
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -108,13 +123,27 @@ export default function ExcelImportDialog({
     if (!busy) finish();
   };
 
+  // Dropdowns of Setup values need them fetched first; without them the template still works, just without those dropdowns.
+  async function getTemplate() {
+    const needsLists = allColumns(template).some((c) => c.list);
+    setPreparing(true);
+    try {
+      const lists = needsLists && loadLists ? await loadLists().catch(() => ({})) : {};
+      downloadTemplate(template, lists);
+    } finally {
+      setPreparing(false);
+    }
+  }
+
   async function choose(file: File | undefined) {
     if (!file || !canImport) return;
     setStep({ name: "reading", fileName: file.name });
 
     const read = await readImportFile(file, template);
     if (!read.ok) return setStep({ name: "pick", error: read.message });
-    if (!read.rows.length) return setStep({ name: "pick", error: "There are no rows to import under the headers. Fill in at least one row." });
+    if (!read.rows.length && !read.missingColumns.length) {
+      return setStep({ name: "pick", error: "There are no rows to import under the headers. Fill in at least one row." });
+    }
     if (read.rows.length > maxRows) {
       return setStep({
         name: "pick",
@@ -129,6 +158,7 @@ export default function ExcelImportDialog({
       problems: read.missingColumns.length ? [] : checkRows(read.rows, template),
       missingColumns: read.missingColumns,
       ignoredColumns: read.ignoredColumns,
+      ignoredSheets: read.ignoredSheets,
     });
   }
 
@@ -183,11 +213,12 @@ export default function ExcelImportDialog({
           {canImport && !importing && (
             <button
               type="button"
-              onClick={() => downloadTemplate(template)}
-              className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+              onClick={() => void getTemplate()}
+              disabled={preparing}
+              className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:cursor-wait disabled:opacity-70"
             >
-              <Icon icon="solar:download-minimalistic-linear" className="text-base" />
-              Download Template
+              <Icon icon={preparing ? "svg-spinners:ring-resize" : "solar:download-minimalistic-linear"} className="text-base" />
+              {preparing ? "Preparing…" : "Download Template"}
             </button>
           )}
         </div>
@@ -337,37 +368,52 @@ function Stepper({ active }: { active: number }) {
 }
 
 function ColumnGuide({ template }: { template: ImportTemplate }) {
+  const columns = allColumns(template);
+  const tabs = hasTabs(template);
   return (
     <details className="group rounded-lg border border-slate-200 dark:border-slate-800">
       <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
         <span className="inline-flex items-center gap-2">
           <Icon icon="solar:document-text-linear" className="text-base text-emerald-600" />
-          What goes in the file ({template.columns.length} columns,{" "}
-          {template.columns.filter((c) => c.required).length} must be filled in)
+          What goes in the file ({tabs ? `${template.sheets.length} tabs, ` : ""}
+          {columns.length} columns, {columns.filter((c) => c.required).length} must be filled in)
         </span>
         <Icon icon="solar:alt-arrow-down-linear" className="transition-transform group-open:rotate-180" />
       </summary>
-      <div className="max-h-56 overflow-y-auto border-t border-slate-100 dark:border-slate-800">
+      <div className="max-h-72 overflow-y-auto border-t border-slate-100 dark:border-slate-800">
         <table className="w-full text-left text-xs">
           <thead className="sticky top-0 bg-slate-50 text-slate-500 dark:bg-slate-900">
             <tr>
               <th className="px-3 py-1.5 font-semibold">Column</th>
               <th className="px-3 py-1.5 font-semibold">Example</th>
-              <th className="px-3 py-1.5 font-semibold">Notes</th>
+              <th className="px-3 py-1.5 font-semibold">Description</th>
             </tr>
           </thead>
-          <tbody>
-            {template.columns.map((c) => (
-              <tr key={c.label} className="border-t border-slate-100 dark:border-slate-800">
-                <td className="px-3 py-1.5 font-medium text-slate-800 dark:text-slate-200">
-                  {c.label}
-                  {c.required && <span className="ml-1 text-red-500" title="Must be filled in">*</span>}
-                </td>
-                <td className="px-3 py-1.5 text-slate-500">{c.example || "–"}</td>
-                <td className="px-3 py-1.5 text-slate-500">{c.hint ?? ""}</td>
-              </tr>
-            ))}
-          </tbody>
+          {template.sheets.map((sheet) => (
+            <tbody key={sheet.name}>
+              {tabs && (
+                <tr className="border-t border-slate-200 bg-emerald-50/60 dark:border-slate-700 dark:bg-emerald-950/20">
+                  <td colSpan={3} className="px-3 py-1.5 font-semibold text-emerald-800 dark:text-emerald-300">
+                    {sheet.name} tab{sheet.required ? "" : " (fill in if you have any)"}
+                  </td>
+                </tr>
+              )}
+              {sheet.columns.map((c) => (
+                <tr key={`${sheet.name}-${c.label}`} className="border-t border-slate-100 dark:border-slate-800">
+                  <td className="px-3 py-1.5 font-medium text-slate-800 dark:text-slate-200">
+                    {c.label}
+                    {c.required && <span className="ml-1 text-red-500" title="Must be filled in">*</span>}
+                  </td>
+                  <td className="px-3 py-1.5 text-slate-500">{c.example || "–"}</td>
+                  <td className="px-3 py-1.5 text-slate-500">
+                    {c.hint ?? ""}
+                    {c.options && <span className="block text-slate-400">Pick one: {c.options.join(", ")}</span>}
+                    {c.list && <span className="block text-slate-400">Pick from the dropdown in the template.</span>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          ))}
         </table>
       </div>
     </details>
@@ -385,8 +431,14 @@ function CheckStep({
   onBack: () => void;
   onImport: () => void;
 }) {
-  const bad = new Set(step.problems.map((p) => p.rowNumber));
-  const previewColumns = template.columns.slice(0, 5);
+  const bad = new Set(step.problems.map(rowKey));
+  const tabs = hasTabs(template);
+  // Preview the first tab that has rows.
+  const previewRows = step.rows.filter((r) => r.sheet === step.rows[0]?.sheet).slice(0, 5);
+  const previewColumns = (sheetOf(template, step.rows[0]?.sheet ?? "")?.columns ?? []).slice(0, 5);
+  const perTab = template.sheets
+    .map((s) => ({ name: s.name, count: step.rows.filter((r) => r.sheet === s.name).length }))
+    .filter((t) => t.count > 0);
 
   if (step.missingColumns.length) {
     return (
@@ -404,14 +456,16 @@ function CheckStep({
 
   return (
     <div className="space-y-4">
-      <FileLine fileName={step.fileName} rows={step.rows.length} />
+      <FileLine fileName={step.fileName} rows={step.rows.length} tabs={tabs ? perTab : undefined} />
 
       <div className="grid grid-cols-2 gap-3">
         <Stat icon="solar:check-circle-bold" tone="good" value={step.rows.length - bad.size} label="rows ready to import" />
         <Stat icon="solar:danger-triangle-bold" tone={bad.size ? "bad" : "muted"} value={bad.size} label="rows need fixing" />
       </div>
 
-      {step.ignoredColumns.length > 0 && <IgnoredColumns columns={step.ignoredColumns} />}
+      {(step.ignoredColumns.length > 0 || step.ignoredSheets.length > 0) && (
+        <IgnoredColumns columns={step.ignoredColumns} sheets={step.ignoredSheets} showTab={tabs} />
+      )}
 
       {bad.size > 0 && (
         <>
@@ -425,7 +479,7 @@ function CheckStep({
       {!bad.size && (
         <div className="overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800">
           <div className="border-b border-slate-100 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-            First rows we will import
+            First rows we will import{tabs && step.rows[0] ? ` – ${step.rows[0].sheet} tab` : ""}
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
@@ -438,8 +492,8 @@ function CheckStep({
                 </tr>
               </thead>
               <tbody>
-                {step.rows.slice(0, 5).map((r) => (
-                  <tr key={r.rowNumber} className="border-t border-slate-100 dark:border-slate-800">
+                {previewRows.map((r) => (
+                  <tr key={rowKey(r)} className="border-t border-slate-100 dark:border-slate-800">
                     <td className="px-3 py-1.5 text-slate-400">{r.rowNumber}</td>
                     {previewColumns.map((c) => (
                       <td key={c.label} className="max-w-[180px] truncate px-3 py-1.5 text-slate-700 dark:text-slate-300">{r.values[c.label] || "–"}</td>
@@ -465,18 +519,24 @@ function CheckStep({
   );
 }
 
-/** Columns in the file that won't be imported, and which rows have something in them. */
-function IgnoredColumns({ columns }: { columns: IgnoredColumn[] }) {
+/** Columns (and tabs) in the file that won't be imported, and which rows have something in them. */
+function IgnoredColumns({ columns, sheets, showTab }: { columns: IgnoredColumn[]; sheets: string[]; showTab: boolean }) {
+  const many = columns.length + sheets.length > 1;
   return (
     <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300">
       <p className="flex items-center gap-1.5 font-semibold">
         <Icon icon="solar:info-circle-linear" className="text-sm" />
-        {columns.length === 1 ? "This column won't be imported" : "These columns won't be imported"} – only the template&apos;s columns are read:
+        {many ? "These won't be imported" : "This won't be imported"} – only the template&apos;s tabs and columns are read:
       </p>
       <ul className="mt-1 space-y-0.5 pl-5">
+        {sheets.map((name) => (
+          <li key={`tab-${name}`} className="list-disc">
+            The &ldquo;{name}&rdquo; tab isn&apos;t in the template, so what is on it will be left behind.
+          </li>
+        ))}
         {columns.map((c) => (
-          <li key={c.letter} className="list-disc">
-            Column {c.letter}
+          <li key={`${c.sheet}-${c.letter}`} className="list-disc">
+            {showTab ? `${c.sheet} tab, column ${c.letter}` : `Column ${c.letter}`}
             {c.header ? <> &ldquo;{c.header}&rdquo; isn&apos;t in the template</> : " has no header"}
             {c.rows.length ? `. ${rowList(c.rows)} ${c.rows.length === 1 ? "has" : "have"} something in it that will be left behind.` : "."}
           </li>
@@ -505,8 +565,10 @@ function ProblemList({ template, rows, problems }: { template: ImportTemplate; r
       </div>
       <ul className="max-h-48 overflow-y-auto text-xs">
         {problems.slice(0, 200).map((p) => (
-          <li key={p.rowNumber} className="flex gap-3 border-t border-red-50 px-3 py-1.5 first:border-t-0 dark:border-red-950">
-            <span className="w-14 shrink-0 font-semibold text-slate-600 dark:text-slate-300">Row {p.rowNumber}</span>
+          <li key={rowKey(p)} className="flex gap-3 border-t border-red-50 px-3 py-1.5 first:border-t-0 dark:border-red-950">
+            <span className={cn("shrink-0 font-semibold text-slate-600 dark:text-slate-300", hasTabs(template) ? "w-28" : "w-14")}>
+              {rowName(template, p)}
+            </span>
             <span className="text-slate-600 dark:text-slate-400">{p.message}</span>
           </li>
         ))}
@@ -610,13 +672,16 @@ function NothingSaved({ title, text }: { title: string; text: string }) {
   );
 }
 
-function FileLine({ fileName, rows }: { fileName: string; rows: number }) {
+function FileLine({ fileName, rows, tabs }: { fileName: string; rows: number; tabs?: { name: string; count: number }[] }) {
   return (
     <div className="flex items-center gap-3 rounded-lg border border-slate-200 px-3 py-2 dark:border-slate-800">
       <Icon icon="vscode-icons:file-type-excel" className="text-2xl" />
       <div className="min-w-0">
         <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{fileName}</p>
-        <p className="text-xs text-slate-500">{rows.toLocaleString()} {rows === 1 ? "row" : "rows"} found</p>
+        <p className="text-xs text-slate-500">
+          {rows.toLocaleString()} {rows === 1 ? "row" : "rows"} found
+          {tabs?.length ? `: ${tabs.map((t) => `${t.name} ${t.count.toLocaleString()}`).join(", ")}` : ""}
+        </p>
       </div>
     </div>
   );

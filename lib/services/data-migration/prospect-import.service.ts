@@ -1,22 +1,27 @@
 // lib/services/data-migration/prospect-import.service.ts
-// Data Migration → Prospects (CRM): saves rows from the General, Contact, Location and Notes templates.
+// Data Migration → Prospects (CRM): one file with four tabs – General, Contacts, Locations and Notes.
+//
+// A prospect is known by its Previous Code: its code in the system the company is moving from.
+// New prospects get their own number (PT0001…) from the prospect number series, just as when
+// they are added on screen. The other tabs find their prospect by that Previous Code.
 //
 // All-or-nothing: the whole file is saved in one transaction. If any row fails, or the person
 // cancels, everything is rolled back and every problem row is reported. Importing the same file again is safe:
-//   General   – matched on Prospect Code, updates that prospect
-//   Contact   – matched on Prospect Code + Contact Name, updates that contact
-//   Location  – matched on Prospect Code + Location Name, updates that address
+//   General   – matched on Previous Code, updates that prospect
+//   Contacts  – matched on Previous Code + Contact Name, updates that contact
+//   Locations – matched on Previous Code + Location Name, updates that address
 //   Notes     – an identical note on the same day is not added twice
 // Empty cells never wipe a value that is already saved.
 
 import type { PoolClient } from "pg";
 
+import { PROSPECT_PRIORITIES, PROSPECT_STATUSES } from "@/lib/data-migration/catalog";
+import { normalise } from "@/lib/import/check";
 import { text } from "@/lib/import/values";
 import {
   amount,
   date,
   email,
-  moveNumberSeriesPast,
   oneOf,
   optionalYesNo,
   required,
@@ -29,79 +34,110 @@ import {
 } from "@/lib/services/data-migration/shared";
 import type { ImportResult, ImportRow } from "@/types/import";
 
-export const PROSPECT_IMPORT_TARGETS = ["crm_general", "crm_contact", "crm_location", "crm_notes"] as const;
+export const PROSPECT_IMPORT_TARGETS = ["crm_prospects"] as const;
 export type ProspectImportTarget = (typeof PROSPECT_IMPORT_TARGETS)[number];
 
-const STATUSES = ["New", "Contacted", "Interested", "Qualified", "Proposal", "Negotiation", "Lost"] as const;
-const PRIORITIES = ["Low", "Medium", "High"] as const;
+/** Tabs in the order they are saved: prospects first, so the other tabs can find them. */
+const TABS = ["General", "Contacts", "Locations", "Notes"] as const;
+type Tab = (typeof TABS)[number];
 
+const tabOf = (row: ImportRow): Tab | undefined => TABS.find((t) => normalise(t) === normalise(row.sheet));
 
 interface ProspectRef {
   id: string;
+  prospectNo: string;
   status: string;
   converted: boolean;
 }
 
 /** Lookups loaded once per import. */
 class Lookups extends SetupLookups {
-  private sources?: Map<string, string>;
   private prospects = new Map<string, ProspectRef | null>();
 
   /** Returns the source as it is spelled in Setup. */
-  async source(name: string): Promise<string> {
-    if (!this.sources) {
-      const { rows } = await this.client.query<{ name: string }>(
-        `SELECT name FROM crm_sources WHERE company_id = $1`,
-        [this.companyId],
-      );
-      this.sources = new Map(rows.map((r) => [r.name.toLowerCase(), r.name]));
-    }
-    const saved = this.sources.get(name.toLowerCase());
-    if (!saved) throw new RowError(`Source "${name}" isn't set up. Add it in Setup › Sales › Sources, or leave it empty.`);
-    return saved;
+  async sourceName(name: string): Promise<string> {
+    const id = await this.source(name);
+    const { rows } = await this.client.query<{ name: string }>(`SELECT name FROM crm_sources WHERE id = $1`, [id]);
+    return rows[0]?.name ?? name;
   }
 
-  async prospect(code: string): Promise<ProspectRef | null> {
-    const key = code.toUpperCase();
+  /** The prospect with this Previous Code, or null. */
+  async prospect(previousCode: string): Promise<ProspectRef | null> {
+    const key = previousCode.toUpperCase();
     if (!this.prospects.has(key)) {
-      const { rows } = await this.client.query<{ id: string; status: string; converted_party_id: string | null }>(
-        `SELECT id, status, converted_party_id FROM prospects WHERE company_id = $1 AND UPPER(prospect_no) = $2 LIMIT 1`,
+      const { rows } = await this.client.query<{ id: string; prospect_no: string; status: string; converted_party_id: string | null }>(
+        `SELECT id, prospect_no, status, converted_party_id FROM prospects
+          WHERE company_id = $1 AND UPPER(previous_code) = $2 LIMIT 1`,
         [this.companyId, key],
       );
       const row = rows[0];
-      this.prospects.set(key, row ? { id: row.id, status: row.status, converted: !!row.converted_party_id } : null);
+      this.prospects.set(
+        key,
+        row ? { id: row.id, prospectNo: row.prospect_no, status: row.status, converted: !!row.converted_party_id } : null,
+      );
     }
     return this.prospects.get(key) ?? null;
   }
 
-  remember(code: string, ref: ProspectRef) {
-    this.prospects.set(code.toUpperCase(), ref);
+  remember(previousCode: string, ref: ProspectRef) {
+    this.prospects.set(previousCode.toUpperCase(), ref);
   }
 
-  forget(code: string) {
-    this.prospects.delete(code.toUpperCase());
+  forget(previousCode: string) {
+    this.prospects.delete(previousCode.toUpperCase());
   }
+}
+
+/** What the run knows about the General tab so far, to explain problems on the other tabs. */
+interface GeneralTab {
+  /** Previous Code → General row it is on. */
+  seen: Map<string, number>;
+  /** Previous Codes whose General row couldn't be saved. */
+  failed: Set<string>;
 }
 
 /* --------------------------------------------------------------------- helpers */
 
-async function findProspect(lookups: Lookups, values: Values): Promise<ProspectRef> {
-  const code = required(values, "Prospect Code");
+async function findProspect(lookups: Lookups, general: GeneralTab, values: Values): Promise<ProspectRef> {
+  const code = required(values, "Previous Code");
   const prospect = await lookups.prospect(code);
-  if (!prospect) throw new RowError(`There is no prospect with code ${code}. Import it in General first.`);
-  if (prospect.converted) throw new RowError(`Prospect ${code} is already a customer, so it can't be changed here.`);
+  if (!prospect) {
+    if (general.failed.has(code.toUpperCase())) {
+      throw new RowError(`Its prospect (Previous Code ${code}) couldn't be saved on the General tab. Fix that row first.`);
+    }
+    throw new RowError(`There is no prospect with Previous Code ${code}. Add it on the General tab.`);
+  }
+  if (prospect.converted) throw new RowError(`Prospect ${prospect.prospectNo} (${code}) is already a customer, so it can't be changed here.`);
   return prospect;
+}
+
+/** The next free prospect number from the prospect series, as the Prospects screen does. */
+async function nextProspectNo(client: PoolClient, companyId: string): Promise<string> {
+  // Skips a number already taken, in case the series was set back after prospects were added.
+  for (let tries = 0; tries < 1000; tries++) {
+    const { rows } = await client.query<{ code: string | null }>(`SELECT get_next_sequence($1, $2) AS code`, [companyId, "prospect"]);
+    const code = rows[0]?.code;
+    if (!code) throw new RowError("Prospect numbering isn't set up. Add a prospect number series in Setup › Number Series.");
+    const taken = await client.query(`SELECT 1 FROM prospects WHERE company_id = $1 AND prospect_no = $2 LIMIT 1`, [companyId, code]);
+    if (!taken.rowCount) return code;
+  }
+  throw new RowError("Couldn't find a free prospect number. Check the prospect number series in Setup.");
 }
 
 /* --------------------------------------------------------------------- General */
 
-async function saveGeneral(client: PoolClient, lookups: Lookups, user: ImportUser, values: Values): Promise<string> {
-  const code = required(values, "Prospect Code");
-  if (code.length > 50) throw new RowError("Prospect Code is too long (50 characters at most)");
+async function saveGeneral(client: PoolClient, lookups: Lookups, general: GeneralTab, user: ImportUser, row: ImportRow) {
+  const values = row.values;
+  const code = required(values, "Previous Code");
+  const earlier = general.seen.get(code.toUpperCase());
+  if (earlier !== undefined && earlier !== row.rowNumber) {
+    throw new RowError(`Previous Code ${code} is already on General row ${earlier}. Each prospect needs its own code.`);
+  }
+  general.seen.set(code.toUpperCase(), row.rowNumber);
   const name = required(values, "Company Name");
 
-  const status = oneOf(text(values["Status"]), STATUSES, "Status");
-  const priority = oneOf(text(values["Priority"]), PRIORITIES, "Priority");
+  const status = oneOf(text(values["Status"]), PROSPECT_STATUSES, "Status");
+  const priority = oneOf(text(values["Priority"]), PROSPECT_PRIORITIES, "Priority");
   const dealValue = amount(values, "Estimated Deal Value");
 
   const currencyCode = text(values["Currency"]);
@@ -109,7 +145,7 @@ async function saveGeneral(client: PoolClient, lookups: Lookups, user: ImportUse
   const sourceName = text(values["Source"]);
   const currencyId = currencyCode ? await lookups.currency(currencyCode) : null;
   const vatGroupId = vatName ? await lookups.vatGroup(vatName) : null;
-  const source = sourceName ? await lookups.source(sourceName) : null;
+  const source = sourceName ? await lookups.sourceName(sourceName) : null;
   const followUp = date(values, "Next Follow-up Date");
   const lostReason = text(values["Lost Reason"]);
 
@@ -117,15 +153,16 @@ async function saveGeneral(client: PoolClient, lookups: Lookups, user: ImportUse
 
   if (!existing) {
     const finalStatus = status ?? "New";
+    const prospectNo = await nextProspectNo(client, user.companyId);
     const { rows } = await client.query<{ id: string }>(
       `INSERT INTO prospects (
-         company_id, prospect_no, company_name, website, status, source, priority,
+         company_id, prospect_no, previous_code, company_name, website, status, source, priority,
          estimated_deal_value, currency_id, vat_business_group_id, next_follow_up_at,
          description, lost_reason, created_by, updated_by
-       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$14)
+       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$15)
        RETURNING id`,
       [
-        user.companyId, code, name, text(values["Website"]), finalStatus, source, priority ?? "Medium",
+        user.companyId, prospectNo, code, name, text(values["Website"]), finalStatus, source, priority ?? "Medium",
         dealValue ?? 0, currencyId, vatGroupId, followUp, text(values["Description"]),
         finalStatus === "Lost" ? lostReason : null, user.userId,
       ],
@@ -135,11 +172,11 @@ async function saveGeneral(client: PoolClient, lookups: Lookups, user: ImportUse
        VALUES ($1, $2, NULL, $3, $4, 'Imported from Excel.')`,
       [user.companyId, rows[0].id, finalStatus, user.userId],
     );
-    lookups.remember(code, { id: rows[0].id, status: finalStatus, converted: false });
-    return code;
+    lookups.remember(code, { id: rows[0].id, prospectNo, status: finalStatus, converted: false });
+    return;
   }
 
-  if (existing.converted) throw new RowError(`Prospect ${code} is already a customer, so it can't be changed here.`);
+  if (existing.converted) throw new RowError(`Prospect ${existing.prospectNo} (${code}) is already a customer, so it can't be changed here.`);
 
   const finalStatus = status ?? existing.status;
   await client.query(
@@ -171,13 +208,11 @@ async function saveGeneral(client: PoolClient, lookups: Lookups, user: ImportUse
     );
     lookups.remember(code, { ...existing, status: finalStatus });
   }
-  return code;
 }
 
-/* --------------------------------------------------------------------- Contact */
+/* --------------------------------------------------------------------- Contacts */
 
-async function saveContact(client: PoolClient, lookups: Lookups, user: ImportUser, values: Values) {
-  const prospect = await findProspect(lookups, values);
+async function saveContact(client: PoolClient, prospect: ProspectRef, user: ImportUser, values: Values) {
   const name = required(values, "Contact Name");
   const primary = optionalYesNo(values, "Primary Contact");
   const fields = [
@@ -215,10 +250,9 @@ async function saveContact(client: PoolClient, lookups: Lookups, user: ImportUse
   );
 }
 
-/* --------------------------------------------------------------------- Location */
+/* --------------------------------------------------------------------- Locations */
 
-async function saveLocation(client: PoolClient, lookups: Lookups, user: ImportUser, values: Values) {
-  const prospect = await findProspect(lookups, values);
+async function saveLocation(client: PoolClient, prospect: ProspectRef, user: ImportUser, values: Values) {
   const label = required(values, "Location Name");
   const main = optionalYesNo(values, "Main Address");
   const fields = [
@@ -266,8 +300,7 @@ async function saveLocation(client: PoolClient, lookups: Lookups, user: ImportUs
 
 /* --------------------------------------------------------------------- Notes */
 
-async function saveNote(client: PoolClient, lookups: Lookups, user: ImportUser, values: Values) {
-  const prospect = await findProspect(lookups, values);
+async function saveNote(client: PoolClient, prospect: ProspectRef, user: ImportUser, values: Values) {
   const content = required(values, "Note");
   const title = text(values["Title"]) ?? "General Note Entry";
   const day = date(values, "Note Date");
@@ -291,29 +324,36 @@ async function saveNote(client: PoolClient, lookups: Lookups, user: ImportUser, 
 
 /* --------------------------------------------------------------------- run */
 
-/** Saves the whole file: every row, or none (see shared.ts). */
+/** Saves the whole file, every tab: every row, or none (see shared.ts). */
 export function importProspectRows(
   target: ProspectImportTarget,
   rows: ImportRow[],
   user: ImportUser,
   events: ImportRunEvents,
 ): Promise<ImportResult> {
-  return runAllOrNothing(target, rows, events, (client) => {
+  // General first, then the tabs that point at it; rows keep their order within a tab.
+  const ordered = [...rows].sort((a, b) => TABS.indexOf(tabOf(a) ?? "Notes") - TABS.indexOf(tabOf(b) ?? "Notes"));
+
+  return runAllOrNothing(target, ordered, events, (client) => {
     const lookups = new Lookups(client, user.companyId);
-    const savedCodes: string[] = [];
+    const general: GeneralTab = { seen: new Map(), failed: new Set() };
     return {
       save: async (row) => {
-        if (target === "crm_general") savedCodes.push(await saveGeneral(client, lookups, user, row.values));
-        else if (target === "crm_contact") await saveContact(client, lookups, user, row.values);
-        else if (target === "crm_location") await saveLocation(client, lookups, user, row.values);
-        else await saveNote(client, lookups, user, row.values);
+        const tab = tabOf(row);
+        if (tab === "General") return saveGeneral(client, lookups, general, user, row);
+        const prospect = await findProspect(lookups, general, row.values);
+        if (tab === "Contacts") return saveContact(client, prospect, user, row.values);
+        if (tab === "Locations") return saveLocation(client, prospect, user, row.values);
+        return saveNote(client, prospect, user, row.values);
       },
-      // A failed General row may have been remembered as saved; forget it so later rows look it up again.
+      // A failed General row may have been remembered as saved; forget it so later rows explain why.
       rowFailed: (row) => {
-        const code = target === "crm_general" ? text(row.values["Prospect Code"]) : null;
-        if (code) lookups.forget(code);
+        const code = tabOf(row) === "General" ? text(row.values["Previous Code"]) : null;
+        if (code) {
+          lookups.forget(code);
+          general.failed.add(code.toUpperCase());
+        }
       },
-      finish: () => moveNumberSeriesPast(client, user.companyId, "prospect", savedCodes),
     };
   });
 }

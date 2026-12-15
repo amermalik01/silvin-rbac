@@ -2,17 +2,34 @@
 // Everything the Data Migration page can import, grouped like the menu people already know.
 // Each target has its own Excel template; the order inside a group is the order to import in.
 
-import type { ImportColumn, MigrationGroup, MigrationCategory, MigrationTarget } from "@/types/import";
+import type { ImportColumn, ImportSheet, MigrationGroup, MigrationCategory, MigrationTarget } from "@/types/import";
 
 const col = (label: string, extra: Omit<ImportColumn, "label"> = {}): ImportColumn => ({ label, ...extra });
 const req = (label: string, extra: Omit<ImportColumn, "label" | "required"> = {}): ImportColumn => ({ label, required: true, ...extra });
+
+/** The one tab of a single-sheet template. Files from before templates had tabs use this name too. */
+export const DATA_SHEET = "Fill in here";
 
 const target = (key: string, label: string, description: string, fileName: string, columns: ImportColumn[]): MigrationTarget => ({
   key,
   label,
   description,
-  template: { fileName, columns },
+  template: { fileName, sheets: [{ name: DATA_SHEET, columns, required: true }] },
 });
+
+/** A target whose template has several tabs, imported together in tab order. */
+const tabbedTarget = (key: string, label: string, description: string, fileName: string, sheets: ImportSheet[], tips: string[]): MigrationTarget => ({
+  key,
+  label,
+  description,
+  template: { fileName, sheets, tips },
+});
+
+export const PROSPECT_STATUSES = ["New", "Contacted", "Interested", "Qualified", "Proposal", "Negotiation", "Lost"] as const;
+export const PROSPECT_PRIORITIES = ["Low", "Medium", "High"] as const;
+
+/** Links a row on the Contacts, Locations and Notes tabs to its prospect. */
+const previousCode = req("Previous Code", { maxLength: 100, example: "OLD-1001", hint: "The prospect's Previous Code, exactly as on the General tab." });
 
 /** A tile that is shown but can't import yet. */
 const soon = (t: MigrationTarget): MigrationTarget => ({ ...t, comingSoon: true });
@@ -101,57 +118,83 @@ export const MIGRATION_GROUPS: MigrationGroup[] = [
     icon: "solar:users-group-rounded-linear",
     permissionModule: "dm_crm",
     importUrl: "/api/setup/data-migration/prospects",
-    tip: "Import General first. Contacts, locations and notes are matched to a prospect by its Prospect Code.",
+    tip: "One file with four tabs. Contacts, locations and notes are linked to a prospect by its Previous Code.",
     sections: [
       {
         title: "Prospects",
         targets: [
-          target("crm_general", "General", "Prospect companies you are selling to.", "CRM - General", [
-            req("Prospect Code", { maxLength: 50, example: "PT0001", hint: "Your own code for them. Importing the same code again updates that prospect." }),
-            req("Company Name", { maxLength: 255, example: "Hygge Bikes Ltd" }),
-            col("Website", { maxLength: 255, example: "https://hyggebikes.co.uk" }),
-            col("Status", { example: "New", hint: "New, Contacted, Interested, Qualified, Proposal, Negotiation or Lost. Empty means New." }),
-            col("Lost Reason", { example: "Went with another supplier", hint: "Only when Status is Lost." }),
-            col("Source", { maxLength: 100, example: "Website", hint: "Must match a source in Setup › Sales › Sources." }),
-            col("Priority", { example: "Medium", hint: "Low, Medium or High. Empty means Medium." }),
-            col("Estimated Deal Value", { kind: "number", example: "12000" }),
-            col("Currency", { example: "GBP", hint: "3-letter currency code. Leave empty for your own currency." }),
-            col("VAT Business Group", { example: "DOMESTIC", hint: "Must match a VAT business posting group name." }),
-            col("Next Follow-up Date", { kind: "date", example: "2026-04-01" }),
-            col("Description", { example: "Met at the cycle show. Interested in e-bikes." }),
-          ]),
-          target("crm_contact", "Contact", "People you talk to at each prospect.", "CRM - Contacts", [
-            req("Prospect Code", { example: "PT0001", hint: "Must match a code you imported in General." }),
-            req("Contact Name", { maxLength: 255, example: "Sarah Whitfield", hint: "Importing the same name again for the same prospect updates that contact." }),
-            col("Job Title", { maxLength: 150, example: "Purchasing Manager" }),
-            col("Email", { maxLength: 255, kind: "email", example: "sarah@hyggebikes.co.uk" }),
-            col("Phone", { maxLength: 50, example: "020 7946 0124" }),
-            col("Mobile", { maxLength: 50, example: "07700 900124" }),
-            col("Primary Contact", { kind: "yesno", example: "Yes", hint: "Yes for their main contact. Only one per prospect." }),
-            col("Notes", { example: "Best reached in the mornings." }),
-          ]),
-          target("crm_location", "Location", "Addresses of each prospect.", "CRM - Locations", [
-            req("Prospect Code", { example: "PT0001", hint: "Must match a code you imported in General." }),
-            req("Location Name", { maxLength: 100, example: "Head Office", hint: "A short name, e.g. Head Office. The same name again updates that address." }),
-            req("Address Line 1", { example: "12 King Street" }),
-            col("Address Line 2", { example: "Unit 4" }),
-            col("City", { maxLength: 100, example: "Leeds" }),
-            col("County", { maxLength: 100, example: "West Yorkshire" }),
-            col("Postcode", { maxLength: 50, example: "LS1 2HL" }),
-            col("Country", { maxLength: 100, example: "United Kingdom" }),
-            col("Phone", { maxLength: 50, example: "0113 496 0000" }),
-            col("Email", { maxLength: 255, kind: "email", example: "office@hyggebikes.co.uk" }),
-            col("Main Address", { kind: "yesno", example: "Yes", hint: "Yes for their main address. Only one per prospect." }),
-            col("Billing Address", { kind: "yesno", example: "Yes" }),
-            col("Delivery Address", { kind: "yesno", example: "Yes" }),
-          ]),
-          target("crm_notes", "Notes", "Past notes and call history.", "CRM - Notes", [
-            req("Prospect Code", { example: "PT0001", hint: "Must match a code you imported in General." }),
-            col("Note Date", { kind: "date", example: "2026-03-14", hint: "Year-month-day. Empty means today." }),
-            col("Title", { maxLength: 255, example: "Called about spring order" }),
-            req("Note", { example: "Wants 20 bikes before April. Call back next week." }),
-            col("Written By", { maxLength: 255, example: "James Carter", hint: "Empty means you." }),
-          ]),
+          tabbedTarget(
+            "crm_prospects",
+            "Prospects",
+            "Prospect companies with their contacts, addresses and notes, all in one file.",
+            "Prospects",
+            [
+              {
+                name: "General",
+                required: true,
+                columns: [
+                  req("Previous Code", { maxLength: 100, example: "OLD-1001", hint: "Their code in the system you are moving from. The other tabs use it to find this prospect, and importing it again updates the prospect. Their new prospect number is given automatically." }),
+                  req("Company Name", { maxLength: 255, example: "Hygge Bikes Ltd" }),
+                  col("Website", { maxLength: 255, example: "https://hyggebikes.co.uk" }),
+                  col("Status", { options: PROSPECT_STATUSES, example: "New", hint: "Empty means New." }),
+                  col("Lost Reason", { example: "Went with another supplier", hint: "Only when Status is Lost." }),
+                  col("Source", { list: "sources", maxLength: 100, example: "Exhibition", hint: "Where they came from, as set up in Setup › Sales › Sources." }),
+                  col("Priority", { options: PROSPECT_PRIORITIES, example: "Medium", hint: "Empty means Medium." }),
+                  col("Estimated Deal Value", { kind: "number", example: "12000" }),
+                  col("Currency", { list: "currencies", example: "GBP", hint: "Leave empty for your own currency." }),
+                  col("VAT Business Group", { list: "vat_business_groups", example: "DOMESTIC" }),
+                  col("Next Follow-up Date", { kind: "date", example: "2026-04-01" }),
+                  col("Description", { example: "Met at the cycle show. Interested in e-bikes." }),
+                ],
+              },
+              {
+                name: "Contacts",
+                columns: [
+                  previousCode,
+                  req("Contact Name", { maxLength: 255, example: "Sarah Whitfield", hint: "Importing the same name again for the same prospect updates that contact." }),
+                  col("Job Title", { maxLength: 150, example: "Purchasing Manager" }),
+                  col("Email", { maxLength: 255, kind: "email", example: "sarah@hyggebikes.co.uk" }),
+                  col("Phone", { maxLength: 50, example: "020 7946 0124" }),
+                  col("Mobile", { maxLength: 50, example: "07700 900124" }),
+                  col("Primary Contact", { kind: "yesno", example: "Yes", hint: "Yes for their main contact. Only one per prospect." }),
+                  col("Notes", { example: "Best reached in the mornings." }),
+                ],
+              },
+              {
+                name: "Locations",
+                columns: [
+                  previousCode,
+                  req("Location Name", { maxLength: 100, example: "Head Office", hint: "A short name, e.g. Head Office. The same name again updates that address." }),
+                  req("Address Line 1", { example: "12 King Street" }),
+                  col("Address Line 2", { example: "Unit 4" }),
+                  col("City", { maxLength: 100, example: "Leeds" }),
+                  col("County", { maxLength: 100, example: "West Yorkshire" }),
+                  col("Postcode", { maxLength: 50, example: "LS1 2HL" }),
+                  col("Country", { maxLength: 100, example: "United Kingdom" }),
+                  col("Phone", { maxLength: 50, example: "0113 496 0000" }),
+                  col("Email", { maxLength: 255, kind: "email", example: "office@hyggebikes.co.uk" }),
+                  col("Main Address", { kind: "yesno", example: "Yes", hint: "Yes for their main address. Only one per prospect." }),
+                  col("Billing Address", { kind: "yesno", example: "Yes" }),
+                  col("Delivery Address", { kind: "yesno", example: "Yes" }),
+                ],
+              },
+              {
+                name: "Notes",
+                columns: [
+                  previousCode,
+                  col("Note Date", { kind: "date", example: "2026-03-14", hint: "Year-month-day. Empty means today." }),
+                  col("Title", { maxLength: 255, example: "Called about spring order", hint: "Empty means General Note Entry." }),
+                  req("Note", { example: "Wants 20 bikes before April. Call back next week." }),
+                  col("Written By", { maxLength: 255, example: "James Carter", hint: "Empty means you." }),
+                ],
+              },
+            ],
+            [
+              "Start with the General tab: one row per prospect, with its Previous Code (its code in the system you are moving from).",
+              "On the Contacts, Locations and Notes tabs, put the same Previous Code on each row to link it to its prospect.",
+              "You don't fill in prospect numbers: new prospects get the next one (e.g. PT0018) automatically.",
+            ],
+          ),
         ],
       },
     ],

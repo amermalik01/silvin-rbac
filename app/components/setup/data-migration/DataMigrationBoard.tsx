@@ -12,7 +12,7 @@ import ExcelImportDialog from "@/app/components/shared/import/ExcelImportDialog"
 import { MIGRATION_CATEGORIES, MIGRATION_GROUPS } from "@/lib/data-migration/catalog";
 import { usePermissions } from "@/lib/hooks/usePermissions";
 import { cn } from "@/lib/utils";
-import type { ImportRunner, ImportStreamMessage, MigrationCategory, MigrationGroup, MigrationTarget } from "@/types/import";
+import type { ImportLists, ImportRunner, ImportStreamMessage, MigrationCategory, MigrationGroup, MigrationTarget } from "@/types/import";
 
 type Open = { group: MigrationGroup; target: MigrationTarget };
 type VisibleCategory = MigrationCategory & { visibleGroups: MigrationGroup[]; count: number };
@@ -30,6 +30,7 @@ function apiRunner(url: string, target: string): ImportRunner {
   return async (rows, { progress, saving, signal }) => {
     // Only filled-in cells are sent, to keep big files small.
     const compact = rows.map((r) => ({
+      sheet: r.sheet,
       rowNumber: r.rowNumber,
       values: Object.fromEntries(Object.entries(r.values).filter(([, v]) => v !== "")),
     }));
@@ -92,6 +93,14 @@ function apiRunner(url: string, target: string): ImportRunner {
 
 /** A message the server sent about why the import stopped. */
 class ServerSaid extends Error {}
+
+/** Setup values for a template's dropdowns, from the group's import API (GET). Empty when it offers none. */
+async function fetchLists(url: string): Promise<ImportLists> {
+  const res = await fetch(url, { cache: "no-store" });
+  if (!res.ok) return {};
+  const body: unknown = await res.json().catch(() => null);
+  return body && typeof body === "object" && "lists" in body && body.lists && typeof body.lists === "object" ? (body.lists as ImportLists) : {};
+}
 
 const notReady =
   (title: string): ImportRunner =>
@@ -203,6 +212,7 @@ export default function DataMigrationBoard() {
           subtitle={open.target.description}
           template={open.target.template}
           canImport={can(`${open.group.permissionModule}.create`)}
+          loadLists={open.group.importUrl ? () => fetchLists(open.group.importUrl as string) : undefined}
           onImport={open.group.importUrl && !open.target.comingSoon ? apiRunner(open.group.importUrl, open.target.key) : notReady(open.group.title)}
         />
       )}

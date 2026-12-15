@@ -21,6 +21,7 @@ const PROGRESS_EVERY_MS = 150;
 const RowsSchema = z
   .array(
     z.object({
+      sheet: z.string().min(1).max(100),
       rowNumber: z.number().int().positive(),
       values: z.record(z.string(), z.string().max(MAX_CELL_LENGTH)),
     }),

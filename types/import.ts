@@ -15,24 +15,49 @@ export interface ImportColumn {
   hint?: string;
   /** Longest text the cell may hold. Defaults to MAX_CELL_LENGTH. */
   maxLength?: number;
+  /** The only values allowed. The template gives the column a dropdown of them. */
+  options?: readonly string[];
+  /** A dropdown filled from the company's own setup when the template is downloaded. */
+  list?: ImportListKey;
+}
+
+/** Setup lists a template column can offer as a dropdown. */
+export type ImportListKey = "sources" | "currencies" | "vat_business_groups";
+
+/** The values of each setup list, as the import API sends them for the template. */
+export type ImportLists = Partial<Record<ImportListKey, string[]>>;
+
+/** One sheet (tab) of a template. */
+export interface ImportSheet {
+  /** Tab name, e.g. "Contacts". Matched ignoring case and spaces. */
+  name: string;
+  columns: ImportColumn[];
+  /** A file without this tab can't be imported. Other tabs may be left out or left empty. */
+  required?: boolean;
 }
 
 /** Longest text any cell may hold when its column sets no limit of its own. */
 export const MAX_CELL_LENGTH = 5000;
 
 export interface ImportTemplate {
-  /** Download name without the extension, e.g. "Customer contacts". */
+  /** Name of what it imports, e.g. "Customer Contacts". Downloads as "Customer Contacts Import Template.xlsx". */
   fileName: string;
-  columns: ImportColumn[];
+  /** Tabs to fill in, in the order they are imported. Most templates have one. */
+  sheets: ImportSheet[];
+  /** Extra lines for the template's help sheet, e.g. how its tabs link up. */
+  tips?: string[];
 }
 
 /** One spreadsheet row, keyed by the template's column label. Row 2 is the first row under the headers. */
 export interface ImportRow {
+  /** The template sheet it came from. */
+  sheet: string;
   rowNumber: number;
   values: Record<string, string>;
 }
 
 export interface ImportRowProblem {
+  sheet: string;
   rowNumber: number;
   message: string;
 }
