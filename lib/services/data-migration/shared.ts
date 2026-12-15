@@ -95,6 +95,13 @@ const SETUP_LIST_SQL: Record<ImportListKey, string> = {
                  JOIN company_currencies cc ON cc.currency_id = c.id AND cc.company_id = $1 AND cc.status = 1
                 WHERE c.status = 1`,
   vat_business_groups: `SELECT id, name AS key FROM vat_business_posting_groups WHERE company_id = $1 AND is_active = TRUE`,
+  employees: `SELECT id, TRIM(CONCAT_WS(' ', first_name, last_name)) AS key
+                FROM employees WHERE company_id = $1 AND COALESCE(LOWER(status), 'active') = 'active'`,
+  sales_payment_terms: `SELECT id, name AS key FROM payment_terms
+                          WHERE company_id = $1 AND module_type = 'sales' AND COALESCE(is_active, TRUE)`,
+  sales_payment_methods: `SELECT id, name AS key FROM payment_method
+                            WHERE company_id = $1 AND module_type = 'sales' AND COALESCE(is_active, TRUE)`,
+  sales_posting_groups: `SELECT id, name AS key FROM sales_posting_groups WHERE company_id = $1`,
 };
 
 /** Values for template dropdowns, sorted, without blanks or repeats. */

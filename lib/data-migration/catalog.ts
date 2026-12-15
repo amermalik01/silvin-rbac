@@ -27,9 +27,14 @@ const tabbedTarget = (key: string, label: string, description: string, fileName:
 
 export const PROSPECT_STATUSES = ["New", "Contacted", "Interested", "Qualified", "Proposal", "Negotiation", "Lost"] as const;
 export const PROSPECT_PRIORITIES = ["Low", "Medium", "High"] as const;
+export const CUSTOMER_STATUSES = ["Active", "Inactive", "Suspended"] as const;
 
-/** Links a row on the Contacts, Locations and Notes tabs to its prospect. */
-const previousCode = req("Previous Code", { maxLength: 100, example: "OLD-1001", hint: "The prospect's Previous Code, exactly as on the General tab." });
+/** Links a row on the other tabs to its prospect on the General tab. */
+const linkCode = (noun: string, example: string) =>
+  req("Previous Code", { maxLength: 100, example, hint: `The ${noun}'s Previous Code, exactly as on the General tab.` });
+const previousCode = linkCode("prospect", "OLD-1001");
+/** Links a row on the other customer tabs to its customer. */
+const customerCode = req("Customer Email", { kind: "email", maxLength: 255, example: "info@hyggebikes.co.uk", hint: "The customer's email, exactly as on the General tab." });
 
 /** A tile that is shown but can't import yet. */
 const soon = (t: MigrationTarget): MigrationTarget => ({ ...t, comingSoon: true });
@@ -205,79 +210,111 @@ export const MIGRATION_GROUPS: MigrationGroup[] = [
     icon: "solar:user-id-linear",
     permissionModule: "dm_customer",
     importUrl: "/api/setup/data-migration/customers",
-    tip: "Import General first. Contacts, locations, finance and notes are matched to a customer by its Customer Code.",
+    tip: "One file with six tabs. Contacts, locations, finance and notes are linked to a customer by its email.",
     sections: [
       {
         title: "Customers",
         targets: [
-          target("customer_general", "General", "Your customers' names and main details.", "Customer - General", [
-            req("Customer Code", { maxLength: 50, example: "CU0001", hint: "Your own code for them. Importing the same code again updates that customer." }),
-            req("Customer Name", { maxLength: 255, example: "Hygge Bikes Ltd", hint: "Must be different for every customer." }),
-            col("Status", { example: "Active", hint: "Active, Inactive or Suspended. Empty means Active." }),
-            col("Email", { kind: "email", maxLength: 255, example: "info@hyggebikes.co.uk" }),
-            col("Phone", { maxLength: 50, example: "020 7946 0123" }),
-            col("Mobile", { maxLength: 50, example: "07700 900123" }),
-            col("Website", { maxLength: 255, example: "https://hyggebikes.co.uk" }),
-            col("VAT Reg No", { maxLength: 50, example: "GB123456789" }),
-            col("Company Reg No", { maxLength: 100, example: "09876543" }),
-            col("Currency", { example: "GBP", hint: "3-letter currency code. Leave empty for your own currency." }),
-            col("Salesperson", { example: "EMP0001", hint: "Employee code or full name of who looks after this customer." }),
-            col("Additional Information", { example: "Prefers deliveries before 10am." }),
-          ]),
-          target("customer_contact", "Contact", "People at each customer.", "Customer - Contacts", [
-            req("Customer Code", { example: "CU0001", hint: "Must match a code you imported in General." }),
-            req("Contact Name", { maxLength: 255, example: "Sarah Whitfield", hint: "Importing the same name again for the same customer updates that contact." }),
-            col("Job Title", { maxLength: 150, example: "Purchasing Manager" }),
-            col("Email", { kind: "email", maxLength: 255, example: "sarah@hyggebikes.co.uk" }),
-            col("Phone", { maxLength: 50, example: "020 7946 0124" }),
-            col("Mobile", { maxLength: 50, example: "07700 900124" }),
-            col("Primary Contact", { kind: "yesno", example: "Yes", hint: "Yes for their main contact. Only one per customer." }),
-            col("Notes", { example: "Best reached in the mornings." }),
-          ]),
-          target("customer_location", "Location", "Billing and delivery addresses.", "Customer - Locations", [
-            req("Customer Code", { example: "CU0001", hint: "Must match a code you imported in General." }),
-            req("Location Name", { maxLength: 100, example: "Head Office", hint: "A short name, e.g. Head Office. The same name again updates that address." }),
-            req("Address Line 1", { example: "12 King Street" }),
-            col("Address Line 2", { example: "Unit 4" }),
-            req("City", { maxLength: 100, example: "Leeds" }),
-            col("County", { maxLength: 100, example: "West Yorkshire" }),
-            req("Postcode", { maxLength: 50, example: "LS1 2HL" }),
-            col("Country", { maxLength: 100, example: "United Kingdom", hint: "Empty means United Kingdom." }),
-            col("Phone", { maxLength: 50, example: "0113 496 0000" }),
-            col("Email", { kind: "email", maxLength: 255, example: "office@hyggebikes.co.uk" }),
-            col("Main Address", { kind: "yesno", example: "Yes", hint: "Yes for their main address. Only one per customer." }),
-            col("Billing Address", { kind: "yesno", example: "Yes" }),
-            col("Delivery Address", { kind: "yesno", example: "Yes" }),
-            col("Collection Address", { kind: "yesno", example: "No", hint: "Yes if goods are collected from here." }),
-          ]),
-          target("customer_contact_location", "Contact Location Mapping", "Which contact works at which address.", "Customer - Contact Locations", [
-            req("Customer Code", { example: "CU0001", hint: "Must match a code you imported in General." }),
-            req("Contact Name", { example: "Sarah Whitfield", hint: "Exactly as imported in Contact." }),
-            req("Location Name", { example: "Head Office", hint: "Exactly as imported in Location." }),
-          ]),
-          target("customer_finance", "Finance", "Payment terms, credit limit and bank details.", "Customer - Finance", [
-            req("Customer Code", { example: "CU0001", hint: "Must match a code you imported in General." }),
-            col("Payment Terms", { example: "30Days", hint: "Must match a sales payment term in Setup › Sales › Payment Terms." }),
-            col("Payment Method", { example: "Bacs (Bank Transfer)", hint: "Must match a sales payment method in Setup › Sales › Payment Method." }),
-            col("Credit Limit", { kind: "number", example: "5000" }),
-            col("Customer Posting Group", { example: "UK", hint: "Must match a sales posting group in Setup › Posting Groups." }),
-            col("VAT Business Group", { example: "UK", hint: "Must match a VAT business posting group." }),
-            col("Finance Contact", { maxLength: 255, example: "Owen Bradley" }),
-            col("Finance Email", { kind: "email", maxLength: 255, example: "accounts@hyggebikes.co.uk" }),
-            col("Finance Phone", { maxLength: 50, example: "020 7946 0199" }),
-            col("Bank Name", { maxLength: 255, example: "Barclays" }),
-            col("Bank Account Name", { maxLength: 255, example: "Hygge Bikes Ltd" }),
-            col("Sort Code", { maxLength: 50, example: "20-00-00" }),
-            col("Account No", { maxLength: 50, example: "12345678" }),
-            col("IBAN", { maxLength: 50, example: "GB29NWBK60161331926819" }),
-            col("SWIFT/BIC", { maxLength: 50, example: "BARCGB22" }),
-          ]),
-          target("customer_notes", "Notes", "Past notes about each customer.", "Customer - Notes", [
-            req("Customer Code", { example: "CU0001", hint: "Must match a code you imported in General." }),
-            col("Note Date", { kind: "date", example: "2026-03-14", hint: "Year-month-day. Empty means today." }),
-            col("Title", { maxLength: 255, example: "Called about spring order", hint: "Empty means General Note." }),
-            req("Note", { example: "Wants 20 bikes before April. Call back next week." }),
-          ]),
+          tabbedTarget(
+            "customers",
+            "Customers",
+            "Customers with their contacts, addresses, finance details and notes, all in one file.",
+            "Customers",
+            [
+              {
+                name: "General",
+                required: true,
+                columns: [
+                  req("Customer Email", { kind: "email", maxLength: 255, example: "info@hyggebikes.co.uk", hint: "Their main email. Each customer needs its own. The other tabs use it to find this customer, and importing it again updates the customer. Their customer number is given automatically." }),
+                  req("Customer Name", { maxLength: 255, example: "Hygge Bikes Ltd", hint: "Must be different for every customer." }),
+                  col("Status", { options: CUSTOMER_STATUSES, example: "Active", hint: "Empty means Active." }),
+                  col("Phone", { maxLength: 50, example: "020 7946 0123" }),
+                  col("Mobile", { maxLength: 50, example: "07700 900123" }),
+                  col("Website", { maxLength: 255, example: "https://hyggebikes.co.uk" }),
+                  col("VAT Reg No", { maxLength: 50, example: "GB123456789" }),
+                  col("Company Reg No", { maxLength: 100, example: "09876543" }),
+                  col("Currency", { list: "currencies", example: "GBP", hint: "Leave empty for your own currency." }),
+                  col("Salesperson", { list: "employees", example: "Amer Mushtaq", hint: "The employee who looks after this customer." }),
+                  col("Additional Information", { example: "Prefers deliveries before 10am." }),
+                ],
+              },
+              {
+                name: "Contacts",
+                columns: [
+                  customerCode,
+                  req("Contact Name", { maxLength: 255, example: "Sarah Whitfield", hint: "Importing the same name again for the same customer updates that contact." }),
+                  col("Job Title", { maxLength: 150, example: "Purchasing Manager" }),
+                  col("Email", { kind: "email", maxLength: 255, example: "sarah@hyggebikes.co.uk" }),
+                  col("Phone", { maxLength: 50, example: "020 7946 0124" }),
+                  col("Mobile", { maxLength: 50, example: "07700 900124" }),
+                  col("Primary Contact", { kind: "yesno", example: "Yes", hint: "Yes for their main contact. Only one per customer." }),
+                  col("Notes", { example: "Best reached in the mornings." }),
+                ],
+              },
+              {
+                name: "Locations",
+                columns: [
+                  customerCode,
+                  req("Location Name", { maxLength: 100, example: "Head Office", hint: "A short name, e.g. Head Office. The same name again updates that address." }),
+                  req("Address Line 1", { example: "12 King Street" }),
+                  col("Address Line 2", { example: "Unit 4" }),
+                  req("City", { maxLength: 100, example: "Leeds" }),
+                  col("County", { maxLength: 100, example: "West Yorkshire" }),
+                  req("Postcode", { maxLength: 50, example: "LS1 2HL" }),
+                  col("Country", { maxLength: 100, example: "United Kingdom", hint: "Empty means United Kingdom." }),
+                  col("Phone", { maxLength: 50, example: "0113 496 0000" }),
+                  col("Email", { kind: "email", maxLength: 255, example: "office@hyggebikes.co.uk" }),
+                  col("Main Address", { kind: "yesno", example: "Yes", hint: "Yes for their main address. Only one per customer." }),
+                  col("Billing Address", { kind: "yesno", example: "Yes" }),
+                  col("Delivery Address", { kind: "yesno", example: "Yes" }),
+                  col("Collection Address", { kind: "yesno", example: "No", hint: "Yes if goods are collected from here." }),
+                ],
+              },
+              {
+                name: "Contact Locations",
+                columns: [
+                  customerCode,
+                  req("Contact Name", { example: "Sarah Whitfield", hint: "Exactly as on the Contacts tab." }),
+                  req("Location Name", { example: "Head Office", hint: "Exactly as on the Locations tab." }),
+                ],
+              },
+              {
+                name: "Finance",
+                columns: [
+                  customerCode,
+                  col("Payment Terms", { list: "sales_payment_terms", example: "30Days", hint: "As set up in Setup › Sales › Payment Terms." }),
+                  col("Payment Method", { list: "sales_payment_methods", example: "Bacs (Bank Transfer)", hint: "As set up in Setup › Sales › Payment Method." }),
+                  col("Credit Limit", { kind: "number", example: "5000" }),
+                  col("Customer Posting Group", { list: "sales_posting_groups", example: "UK", hint: "As set up in Setup › Posting Groups." }),
+                  col("VAT Business Group", { list: "vat_business_groups", example: "UK" }),
+                  col("Finance Contact", { maxLength: 255, example: "Owen Bradley" }),
+                  col("Finance Email", { kind: "email", maxLength: 255, example: "accounts@hyggebikes.co.uk" }),
+                  col("Finance Phone", { maxLength: 50, example: "020 7946 0199" }),
+                  col("Bank Name", { maxLength: 255, example: "Barclays" }),
+                  col("Bank Account Name", { maxLength: 255, example: "Hygge Bikes Ltd" }),
+                  col("Sort Code", { maxLength: 50, example: "20-00-00" }),
+                  col("Account No", { maxLength: 50, example: "12345678" }),
+                  col("IBAN", { maxLength: 50, example: "GB29NWBK60161331926819" }),
+                  col("SWIFT/BIC", { maxLength: 50, example: "BARCGB22" }),
+                ],
+              },
+              {
+                name: "Notes",
+                columns: [
+                  customerCode,
+                  col("Note Date", { kind: "date", example: "2026-03-14", hint: "Year-month-day. Empty means today." }),
+                  col("Title", { maxLength: 255, example: "Called about spring order", hint: "Empty means General Note." }),
+                  req("Note", { example: "Wants 20 bikes before April. Call back next week." }),
+                ],
+              },
+            ],
+            [
+              "Start with the General tab: one row per customer, each with its own Customer Email.",
+              "On the other tabs, put the same Customer Email on each row to link it to its customer.",
+              "Contact Locations links a contact to an address by their names on the Contacts and Locations tabs.",
+              "You don't fill in customer numbers: new customers get the next one (e.g. CU0021) automatically.",
+            ],
+          ),
         ],
       },
     ],
