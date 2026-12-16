@@ -7,16 +7,6 @@ import type { ImportColumn, ImportSheet, MigrationGroup, MigrationCategory, Migr
 const col = (label: string, extra: Omit<ImportColumn, "label"> = {}): ImportColumn => ({ label, ...extra });
 const req = (label: string, extra: Omit<ImportColumn, "label" | "required"> = {}): ImportColumn => ({ label, required: true, ...extra });
 
-/** The one tab of a single-sheet template. Files from before templates had tabs use this name too. */
-export const DATA_SHEET = "Fill in here";
-
-const target = (key: string, label: string, description: string, fileName: string, columns: ImportColumn[]): MigrationTarget => ({
-  key,
-  label,
-  description,
-  template: { fileName, sheets: [{ name: DATA_SHEET, columns, required: true }] },
-});
-
 /** A target whose template has several tabs, imported together in tab order. */
 const tabbedTarget = (key: string, label: string, description: string, fileName: string, sheets: ImportSheet[], tips: string[]): MigrationTarget => ({
   key,
@@ -34,88 +24,42 @@ export const ITEM_TYPES = ["Inventory", "Service"] as const;
 const linkCode = (noun: string, example: string) =>
   req("Previous Code", { maxLength: 100, example, hint: `The ${noun}'s Previous Code, exactly as on the General tab.` });
 const previousCode = linkCode("prospect", "OLD-1001");
+const vendorPreviousCode = linkCode("supplier prospect", "OLD-2001");
 /** Links a row on the Purchase and Sales tabs to its item. */
-const itemName = req("Item Name", { maxLength: 255, example: "Hygge Soro Blue", hint: "The item's name, exactly as on the General tab." });
+const itemName = req("Item Name", { maxLength: 255, example: "Trailblazer 500 E-Bike", hint: "The item's name, exactly as on the General tab." });
+/** Links a row on the other supplier tabs to its supplier. */
+const supplierEmail = req("Supplier Email", { kind: "email", maxLength: 255, example: "sales@northernframes.co.uk", hint: "The supplier's email, exactly as on the General tab." });
 /** Links a row on the other customer tabs to its customer. */
 const customerCode = req("Customer Email", { kind: "email", maxLength: 255, example: "info@hyggebikes.co.uk", hint: "The customer's email, exactly as on the General tab." });
 
-/** A tile that is shown but can't import yet. */
-const soon = (t: MigrationTarget): MigrationTarget => ({ ...t, comingSoon: true });
-
 /* ------------------------------------------------------------- shared column sets */
 
-/** Supplier and SRM vendors have the same details, so they share one set of templates. */
-const vendorTargets = (key: "supplier" | "srm", file: string, noun: string, codeLabel: string, nameLabel: string, codeExample: string, text: { general: string; location: string }) => [
-  target(`${key}_general`, "General", text.general, `${file} - General`, [
-    req(codeLabel, { maxLength: 50, example: codeExample, hint: `Your own code for them. Importing the same code again updates that ${noun}.` }),
-    req(nameLabel, { maxLength: 255, example: "Northern Frames Ltd", hint: `Must be different for every ${noun}.` }),
-    col("Status", { example: "Active", hint: "Active, Inactive or Suspended. Empty means Active." }),
-    col("Email", { kind: "email", maxLength: 255, example: "sales@northernframes.co.uk" }),
-    col("Phone", { maxLength: 50, example: "0161 496 0123" }),
-    col("Mobile", { maxLength: 50, example: "07700 900321" }),
-    col("Website", { maxLength: 255, example: "https://northernframes.co.uk" }),
-    col("VAT Reg No", { maxLength: 100, example: "GB987654321" }),
-    col("Company Reg No", { maxLength: 100, example: "07654321" }),
-    col("Currency", { example: "GBP", hint: "3-letter currency code. Leave empty for your own currency." }),
-    col("Additional Information", { example: "Lead time is usually 3 weeks." }),
-  ]),
-  target(`${key}_contact`, "Contact", `People at each ${noun}.`, `${file} - Contacts`, [
-    req(codeLabel, { example: codeExample, hint: "Must match a code you imported in General." }),
-    req("Contact Name", { maxLength: 255, example: "Daniel Price", hint: `Importing the same name again for the same ${noun} updates that contact.` }),
-    col("Job Title", { maxLength: 150, example: "Sales Manager" }),
-    col("Email", { kind: "email", maxLength: 255, example: "daniel@northernframes.co.uk" }),
-    col("Phone", { maxLength: 50, example: "0161 496 0124" }),
-    col("Mobile", { maxLength: 50, example: "07700 900322" }),
-    col("Primary Contact", { kind: "yesno", example: "Yes", hint: `Yes for their main contact. Only one per ${noun}.` }),
-    col("Notes", { example: "Handles all our orders." }),
-  ]),
-  target(`${key}_location`, "Location", text.location, `${file} - Locations`, [
-    req(codeLabel, { example: codeExample, hint: "Must match a code you imported in General." }),
-    req("Location Name", { maxLength: 100, example: "Head Office", hint: "A short name, e.g. Head Office. The same name again updates that address." }),
-    req("Address Line 1", { example: "8 Mill Street" }),
-    col("Address Line 2", { example: "Unit 2" }),
-    req("City", { maxLength: 100, example: "Manchester" }),
-    col("County", { maxLength: 100, example: "Greater Manchester" }),
-    req("Postcode", { maxLength: 50, example: "M1 2AB" }),
-    col("Country", { maxLength: 100, example: "United Kingdom", hint: "Empty means United Kingdom." }),
-    col("Phone", { maxLength: 50, example: "0161 496 0000" }),
-    col("Email", { kind: "email", maxLength: 255, example: "office@northernframes.co.uk" }),
-    col("Main Address", { kind: "yesno", example: "Yes", hint: `Yes for their main address. Only one per ${noun}.` }),
-    col("Billing Address", { kind: "yesno", example: "Yes", hint: "Yes if their invoices come from here." }),
-    col("Delivery Address", { kind: "yesno", example: "No" }),
-    col("Collection Address", { kind: "yesno", example: "Yes", hint: "Yes if you collect goods from here." }),
-  ]),
-  target(`${key}_contact_location`, "Contact Location Mapping", "Which contact works at which address.", `${file} - Contact Locations`, [
-    req(codeLabel, { example: codeExample, hint: "Must match a code you imported in General." }),
-    req("Contact Name", { example: "Daniel Price", hint: "Exactly as imported in Contact." }),
-    req("Location Name", { example: "Head Office", hint: "Exactly as imported in Location." }),
-  ]),
-  target(`${key}_finance`, "Finance", "Payment terms and bank details.", `${file} - Finance`, [
-    req(codeLabel, { example: codeExample, hint: "Must match a code you imported in General." }),
-    col("Payment Terms", { example: "30Days", hint: "Must match a purchase payment term in Setup › Purchases › Payment Terms." }),
-    col("Payment Method", { example: "Bacs", hint: "Must match a purchase payment method in Setup › Purchases › Payment Method." }),
-    col("Credit Limit", { kind: "number", example: "10000", hint: `How much credit this ${noun} gives you.` }),
-    col("Supplier Posting Group", { example: "UK", hint: "Must match a purchase posting group in Setup › Posting Groups." }),
-    col("VAT Business Group", { example: "UK", hint: "Must match a VAT business posting group." }),
-    col("Payable Bank", { example: "Revolut GBP", hint: "Which of your bank accounts you pay them from (its account name)." }),
-    col("Payable GL Account", { example: "2510", hint: "Ledger account code, e.g. 2510 Trade Payables." }),
-    col("Finance Contact", { maxLength: 255, example: "Helen Shaw" }),
-    col("Finance Email", { kind: "email", maxLength: 255, example: "accounts@northernframes.co.uk" }),
-    col("Finance Phone", { maxLength: 50, example: "0161 496 0199" }),
-    col("Bank Name", { maxLength: 255, example: "HSBC", hint: "Their own bank, for paying them." }),
-    col("Bank Account Name", { maxLength: 255, example: "Northern Frames Ltd" }),
-    col("Sort Code", { maxLength: 50, example: "40-00-00" }),
-    col("Account No", { maxLength: 50, example: "12345678" }),
-    col("IBAN", { maxLength: 50, example: "GB29NWBK60161331926819" }),
-    col("SWIFT/BIC", { maxLength: 50, example: "HBUKGB4B" }),
-  ]),
-  target(`${key}_notes`, "Notes", `Past notes about each ${noun}.`, `${file} - Notes`, [
-    req(codeLabel, { example: codeExample, hint: "Must match a code you imported in General." }),
-    col("Note Date", { kind: "date", example: "2026-03-14", hint: "Year-month-day. Empty means today." }),
-    col("Title", { maxLength: 255, example: "Price list for 2026", hint: "Empty means Untitled note." }),
-    req("Note", { example: "New prices from April. Frames up 4%." }),
-  ]),
+interface MainContactExample { name: string; jobTitle: string; email: string; phone: string; mobile: string }
+interface MainAddressExample { line1: string; line2: string; city: string; county: string; postcode: string }
+
+/**
+ * General-tab columns for a record's main contact and main address, so a simple file needs only
+ * the General tab. `more` says where further ones go, e.g. "on the Contacts tab".
+ */
+const mainContactAndAddress = (noun: string, contact: MainContactExample, address: MainAddressExample, more: { contacts: string; locations: string }) => [
+  col("Contact Name", { maxLength: 255, example: contact.name, hint: `The ${noun}'s main contact. Add more people ${more.contacts}.` }),
+  col("Contact Job Title", { maxLength: 150, example: contact.jobTitle }),
+  col("Contact Email", { kind: "email", maxLength: 255, example: contact.email }),
+  col("Contact Phone", { maxLength: 50, example: contact.phone }),
+  col("Contact Mobile", { maxLength: 50, example: contact.mobile }),
+  col("Location Name", { maxLength: 100, example: "Head Office", hint: `A short name for the ${noun}'s main address. Empty means Head Office. Add more addresses ${more.locations}.` }),
+  col("Address Line 1", { example: address.line1, hint: "For the main address, fill in Address Line 1, City and Postcode." }),
+  col("Address Line 2", { example: address.line2 }),
+  col("City", { maxLength: 100, example: address.city }),
+  col("County", { maxLength: 100, example: address.county }),
+  col("Postcode", { maxLength: 50, example: address.postcode }),
+  col("Country", { maxLength: 100, example: "United Kingdom", hint: "Empty means United Kingdom." }),
 ];
+const ON_TABS = { contacts: "on the Contacts tab", locations: "on the Locations tab" };
+const HYGGE_CONTACT: MainContactExample = { name: "Sarah Whitfield", jobTitle: "Purchasing Manager", email: "sarah@hyggebikes.co.uk", phone: "020 7946 0124", mobile: "07700 900124" };
+const HYGGE_ADDRESS: MainAddressExample = { line1: "12 King Street", line2: "Unit 4", city: "Leeds", county: "West Yorkshire", postcode: "LS1 2HL" };
+const FRAMES_CONTACT: MainContactExample = { name: "Daniel Price", jobTitle: "Sales Manager", email: "daniel@northernframes.co.uk", phone: "0161 496 0124", mobile: "07700 900322" };
+const FRAMES_ADDRESS: MainAddressExample = { line1: "8 Mill Street", line2: "Unit 2", city: "Manchester", county: "Greater Manchester", postcode: "M1 2AB" };
 
 /* ------------------------------------------------------------------------ groups */
 
@@ -153,6 +97,7 @@ export const MIGRATION_GROUPS: MigrationGroup[] = [
                   col("VAT Business Group", { list: "vat_business_groups", example: "DOMESTIC" }),
                   col("Next Follow-up Date", { kind: "date", example: "2026-04-01" }),
                   col("Description", { example: "Met at the cycle show. Interested in e-bikes." }),
+                  ...mainContactAndAddress("prospect", HYGGE_CONTACT, HYGGE_ADDRESS, ON_TABS),
                 ],
               },
               {
@@ -199,6 +144,7 @@ export const MIGRATION_GROUPS: MigrationGroup[] = [
             ],
             [
               "Start with the General tab: one row per prospect, with its Previous Code (its code in the system you are moving from).",
+              "Their main contact and address can go on the General row. Use the other tabs only for extra contacts, addresses and notes.",
               "On the Contacts, Locations and Notes tabs, put the same Previous Code on each row to link it to its prospect.",
               "You don't fill in prospect numbers: new prospects get the next one (e.g. PT0018) automatically.",
             ],
@@ -239,6 +185,7 @@ export const MIGRATION_GROUPS: MigrationGroup[] = [
                   col("Currency", { list: "currencies", example: "GBP", hint: "Leave empty for your own currency." }),
                   col("Salesperson", { list: "employees", example: "Amer Mushtaq", hint: "The employee who looks after this customer." }),
                   col("Additional Information", { example: "Prefers deliveries before 10am." }),
+                  ...mainContactAndAddress("customer", HYGGE_CONTACT, HYGGE_ADDRESS, ON_TABS),
                 ],
               },
               {
@@ -313,6 +260,7 @@ export const MIGRATION_GROUPS: MigrationGroup[] = [
             ],
             [
               "Start with the General tab: one row per customer, each with its own Customer Email.",
+              "Their main contact and address can go on the General row. Use the other tabs only for extra contacts, addresses, finance details and notes.",
               "On the other tabs, put the same Customer Email on each row to link it to its customer.",
               "Contact Locations links a contact to an address by their names on the Contacts and Locations tabs.",
               "You don't fill in customer numbers: new customers get the next one (e.g. CU0021) automatically.",
@@ -323,41 +271,89 @@ export const MIGRATION_GROUPS: MigrationGroup[] = [
     ],
   },
   {
-    key: "stores",
-    title: "Stores",
-    icon: "solar:shop-2-linear",
-    permissionModule: "dm_stores",
-    sections: [
-      {
-        title: "Stores",
-        targets: [
-          target("stores_migration", "Stores", "Your shops or online stores.", "Stores", [
-            req("Store Code", { example: "ST01" }),
-            req("Store Name", { example: "Leeds Showroom" }),
-            col("Warehouse Code", { example: "WH01", hint: "The warehouse this store sells from." }),
-            col("Email", { kind: "email", example: "leeds@hyggebikes.co.uk" }),
-            col("Phone", { example: "0113 496 0000" }),
-            col("Active", { kind: "yesno", example: "Yes" }),
-          ]),
-        ],
-      },
-    ],
-  },
-  {
     key: "srm",
     title: "Supplier Prospects (SRM)",
     icon: "solar:hand-shake-linear",
     permissionModule: "dm_srm",
     importUrl: "/api/setup/data-migration/srm",
-    tip: "Import General first. Contacts, locations, finance and notes are matched to a supplier prospect by its Vendor Code.",
+    tip: "One file with four tabs. Contacts, locations and notes are linked to a supplier prospect by its Previous Code.",
     sections: [
       {
         title: "Supplier prospects",
         targets: [
-          ...vendorTargets("srm", "SRM", "supplier prospect", "Vendor Code", "Vendor Name", "SRM0001", {
-            general: "Suppliers you are talking to but not buying from yet.",
-            location: "Addresses of each supplier prospect.",
-          }),
+          tabbedTarget(
+            "srm",
+            "Supplier Prospects",
+            "Suppliers you are talking to but not buying from yet, with their contacts, addresses and notes, all in one file.",
+            "Supplier Prospects",
+            [
+              {
+                name: "General",
+                required: true,
+                columns: [
+                  req("Previous Code", { maxLength: 100, example: "OLD-2001", hint: "Their code in the system you are moving from. The other tabs use it to find this supplier prospect, and importing it again updates them. Their new SRM number is given automatically." }),
+                  req("Vendor Name", { maxLength: 255, example: "Pennine Frame Works Ltd", hint: "Must be different for every supplier prospect." }),
+                  col("Status", { options: CUSTOMER_STATUSES, example: "Active", hint: "Empty means Active." }),
+                  col("Email", { kind: "email", maxLength: 255, example: "sales@northernframes.co.uk" }),
+                  col("Phone", { maxLength: 50, example: "0161 496 0123" }),
+                  col("Mobile", { maxLength: 50, example: "07700 900321" }),
+                  col("Website", { maxLength: 255, example: "https://northernframes.co.uk" }),
+                  col("VAT Reg No", { maxLength: 100, example: "GB987654321" }),
+                  col("Company Reg No", { maxLength: 100, example: "07654321" }),
+                  col("Currency", { list: "currencies", example: "GBP", hint: "Leave empty for your own currency." }),
+                  col("Additional Information", { example: "Lead time is usually 3 weeks." }),
+                  ...mainContactAndAddress("supplier prospect", FRAMES_CONTACT, FRAMES_ADDRESS, ON_TABS),
+                ],
+              },
+              {
+                name: "Contacts",
+                columns: [
+                  vendorPreviousCode,
+                  req("Contact Name", { maxLength: 255, example: "Daniel Price", hint: "Importing the same name again for the same supplier prospect updates that contact." }),
+                  col("Job Title", { maxLength: 150, example: "Sales Manager" }),
+                  col("Email", { kind: "email", maxLength: 255, example: "daniel@northernframes.co.uk" }),
+                  col("Phone", { maxLength: 50, example: "0161 496 0124" }),
+                  col("Mobile", { maxLength: 50, example: "07700 900322" }),
+                  col("Primary Contact", { kind: "yesno", example: "Yes", hint: "Yes for their main contact. Only one per supplier prospect." }),
+                  col("Notes", { example: "Handles all our orders." }),
+                ],
+              },
+              {
+                name: "Locations",
+                columns: [
+                  vendorPreviousCode,
+                  req("Location Name", { maxLength: 100, example: "Head Office", hint: "A short name, e.g. Head Office. The same name again updates that address." }),
+                  req("Address Line 1", { example: "8 Mill Street" }),
+                  col("Address Line 2", { example: "Unit 2" }),
+                  req("City", { maxLength: 100, example: "Manchester" }),
+                  col("County", { maxLength: 100, example: "Greater Manchester" }),
+                  req("Postcode", { maxLength: 50, example: "M1 2AB" }),
+                  col("Country", { maxLength: 100, example: "United Kingdom", hint: "Empty means United Kingdom." }),
+                  col("Phone", { maxLength: 50, example: "0161 496 0000" }),
+                  col("Email", { kind: "email", maxLength: 255, example: "office@northernframes.co.uk" }),
+                  col("Main Address", { kind: "yesno", example: "Yes", hint: "Yes for their main address. Only one per supplier prospect." }),
+                  col("Billing Address", { kind: "yesno", example: "Yes", hint: "Yes if their invoices come from here." }),
+                  col("Delivery Address", { kind: "yesno", example: "No" }),
+                  col("Collection Address", { kind: "yesno", example: "Yes", hint: "Yes if you collect goods from here." }),
+                ],
+              },
+              {
+                name: "Notes",
+                columns: [
+                  vendorPreviousCode,
+                  col("Note Date", { kind: "date", example: "2026-03-14", hint: "Year-month-day. Empty means today." }),
+                  col("Title", { maxLength: 255, example: "Price list for 2026", hint: "Empty means Untitled note." }),
+                  req("Note", { example: "New prices from April. Frames up 4%." }),
+                ],
+              },
+            ],
+            [
+              "Start with the General tab: one row per supplier prospect, with its Previous Code (its code in the system you are moving from).",
+              "Their main contact and address can go on the General row. Use the other tabs only for extra contacts, addresses and notes.",
+              "On the Contacts, Locations and Notes tabs, put the same Previous Code on each row to link it to its supplier prospect.",
+              "You don't fill in SRM numbers: new supplier prospects get the next one (e.g. SRM0004) automatically.",
+            ],
+          ),
         ],
       },
     ],
@@ -368,96 +364,114 @@ export const MIGRATION_GROUPS: MigrationGroup[] = [
     icon: "solar:delivery-linear",
     permissionModule: "dm_supplier",
     importUrl: "/api/setup/data-migration/suppliers",
-    tip: "Import General first. Contacts, locations, finance and notes are matched to a supplier by its Supplier Code.",
+    tip: "One file with a tab for each part. Rows on the other tabs are linked to a supplier by its Supplier Email.",
     sections: [
       {
         title: "Suppliers",
         targets: [
-          ...vendorTargets("supplier", "Supplier", "supplier", "Supplier Code", "Supplier Name", "SU0001", {
-            general: "Your suppliers' names and main details.",
-            location: "Supplier addresses.",
-          }),
-        ],
-      },
-    ],
-  },
-  {
-    key: "warehouses",
-    title: "Warehouses",
-    icon: "tabler:building-warehouse",
-    permissionModule: "dm_warehouses",
-    importUrl: "/api/setup/data-migration/warehouses",
-    sections: [
-      {
-        title: "Warehouses",
-        targets: [
-          target("warehouses", "Warehouses", "Places you keep stock.", "Warehouses", [
-            req("Warehouse Code", { maxLength: 50, example: "WRH0005", hint: "Your own code for it. Importing the same code again updates that warehouse." }),
-            req("Warehouse Name", { maxLength: 150, example: "Leeds Main Warehouse" }),
-            col("Type", { example: "Distribution", hint: "Distribution, Store, Transit or Cold Storage. Empty means Distribution." }),
-            col("Status", { example: "Active", hint: "Active or Inactive. Empty means Active." }),
-            col("Storage Type", { example: "AMBIENT", hint: "Storage type code or name, e.g. AMBIENT or Cold Storage." }),
-            col("Default Warehouse", { kind: "yesno", example: "No", hint: "Yes for your main warehouse. Only one can be." }),
-            col("Currency", { example: "GBP", hint: "3-letter currency code for its storage costs." }),
-            col("Address Line 1", { example: "Unit 7, Ring Road" }),
-            col("Address Line 2", { example: "Holbeck" }),
-            col("City", { maxLength: 100, example: "Leeds" }),
-            col("County", { maxLength: 100, example: "West Yorkshire" }),
-            col("Postcode", { maxLength: 50, example: "LS12 6AA" }),
-            col("Country", { maxLength: 100, example: "United Kingdom", hint: "Empty means United Kingdom." }),
-            col("Contact Person", { maxLength: 150, example: "Mark Ellis" }),
-            col("Job Title", { maxLength: 100, example: "Warehouse Manager" }),
-            col("Telephone", { maxLength: 50, example: "0113 496 0101" }),
-            col("Direct Line", { maxLength: 50, example: "0113 496 0102" }),
-            col("Mobile", { maxLength: 50, example: "07700 900555" }),
-            col("Email", { kind: "email", maxLength: 150, example: "warehouse@hyggebikes.co.uk" }),
-            col("Fax", { maxLength: 50, example: "" }),
-            col("Email Dispatch Notes", { kind: "yesno", example: "Yes", hint: "Yes to email dispatch notes to this warehouse." }),
-            col("Unit of Measure", { maxLength: 50, example: "Pcs", hint: "What its storage cost is charged per." }),
-            col("Cost Frequency", { maxLength: 50, example: "Weekly" }),
-            col("Cost", { kind: "number", example: "0.75" }),
-            col("Start Date", { kind: "date", example: "2027-01-01" }),
-            col("Comments", { example: "Goods in until 3pm." }),
-          ]),
-        ],
-      },
-    ],
-  },
-  {
-    key: "inventory_setup",
-    title: "Inventory Setup",
-    icon: "solar:settings-minimalistic-linear",
-    permissionModule: "dm_inventory_setup",
-    importUrl: "/api/setup/data-migration/inventory-setup",
-    tip: "Items use these, so import them before your items. Put a parent category on an earlier row than the categories under it.",
-    sections: [
-      {
-        title: "Setup",
-        targets: [
-          target("uoms", "Unit of Measure", "How you count things: piece, box, kg…", "Units of Measure", [
-            req("UoM Code", { maxLength: 20, example: "PC", hint: "Short code. Importing the same code again updates that unit." }),
-            req("UoM Name", { maxLength: 100, example: "Piece" }),
-            col("Decimal Places", { kind: "number", example: "0", hint: "0 for whole numbers, 2 for things like kg. Empty means 2." }),
-            col("Status", { example: "Active", hint: "Active or Inactive. Empty means Active." }),
-          ]),
-          target("categories", "Categories", "Groups your items belong to.", "Categories", [
-            req("Category Code", { maxLength: 50, example: "BK", hint: "Importing the same code again updates that category." }),
-            req("Category Name", { maxLength: 255, example: "Bikes" }),
-            col("Parent Category", { example: "", hint: "Code or name of the category it sits under. Leave empty for a top-level category." }),
-            col("Code Prefix", { maxLength: 20, example: "BK", hint: "Used in item codes when your item code rule includes the category." }),
-            col("Description", { example: "All complete bikes." }),
-            col("Status", { example: "Active", hint: "Active or Inactive. Empty means Active." }),
-          ]),
-          target("brands", "Brands", "Makers of your items.", "Brands", [
-            req("Brand Code", { maxLength: 50, example: "HY", hint: "Importing the same code again updates that brand." }),
-            req("Brand Name", { maxLength: 255, example: "Hygge Bikes" }),
-            col("Code Prefix", { maxLength: 20, example: "HY", hint: "Used in item codes when your item code rule includes the brand." }),
-            col("Status", { example: "Active", hint: "Active or Inactive. Empty means Active." }),
-          ]),
-          soon(target("category_brands", "Category Brands Mapping", "Which brands sell in which categories.", "Category Brands", [
-            req("Category Code", { example: "BIKES" }),
-            req("Brand Code", { example: "HYGGE" }),
-          ])),
+          tabbedTarget(
+            "suppliers",
+            "Suppliers",
+            "Suppliers with their contacts, addresses, finance details and notes, all in one file.",
+            "Suppliers",
+            [
+              {
+                name: "General",
+                required: true,
+                columns: [
+                  req("Supplier Email", { kind: "email", maxLength: 255, example: "sales@northernframes.co.uk", hint: "Their main email. Each supplier needs its own. The other tabs use it to find this supplier, and importing it again updates the supplier. Their supplier number is given automatically." }),
+                  req("Supplier Name", { maxLength: 255, example: "Northern Frames Ltd", hint: "Must be different for every supplier." }),
+                  col("Status", { options: CUSTOMER_STATUSES, example: "Active", hint: "Empty means Active." }),
+                  col("Phone", { maxLength: 50, example: "0161 496 0123" }),
+                  col("Mobile", { maxLength: 50, example: "07700 900321" }),
+                  col("Website", { maxLength: 255, example: "https://northernframes.co.uk" }),
+                  col("VAT Reg No", { maxLength: 100, example: "GB987654321" }),
+                  col("Company Reg No", { maxLength: 100, example: "07654321" }),
+                  col("Currency", { list: "currencies", example: "GBP", hint: "Leave empty for your own currency." }),
+                  col("Additional Information", { example: "Lead time is usually 3 weeks." }),
+                  ...mainContactAndAddress("supplier", FRAMES_CONTACT, FRAMES_ADDRESS, ON_TABS),
+                ],
+              },
+              {
+                name: "Contacts",
+                columns: [
+                  supplierEmail,
+                  req("Contact Name", { maxLength: 255, example: "Daniel Price", hint: "Importing the same name again for the same supplier updates that contact." }),
+                  col("Job Title", { maxLength: 150, example: "Sales Manager" }),
+                  col("Email", { kind: "email", maxLength: 255, example: "daniel@northernframes.co.uk" }),
+                  col("Phone", { maxLength: 50, example: "0161 496 0124" }),
+                  col("Mobile", { maxLength: 50, example: "07700 900322" }),
+                  col("Primary Contact", { kind: "yesno", example: "Yes", hint: "Yes for their main contact. Only one per supplier." }),
+                  col("Notes", { example: "Handles all our orders." }),
+                ],
+              },
+              {
+                name: "Locations",
+                columns: [
+                  supplierEmail,
+                  req("Location Name", { maxLength: 100, example: "Head Office", hint: "A short name, e.g. Head Office. The same name again updates that address." }),
+                  req("Address Line 1", { example: "8 Mill Street" }),
+                  col("Address Line 2", { example: "Unit 2" }),
+                  req("City", { maxLength: 100, example: "Manchester" }),
+                  col("County", { maxLength: 100, example: "Greater Manchester" }),
+                  req("Postcode", { maxLength: 50, example: "M1 2AB" }),
+                  col("Country", { maxLength: 100, example: "United Kingdom", hint: "Empty means United Kingdom." }),
+                  col("Phone", { maxLength: 50, example: "0161 496 0000" }),
+                  col("Email", { kind: "email", maxLength: 255, example: "office@northernframes.co.uk" }),
+                  col("Main Address", { kind: "yesno", example: "Yes", hint: "Yes for their main address. Only one per supplier." }),
+                  col("Billing Address", { kind: "yesno", example: "Yes", hint: "Yes if their invoices come from here." }),
+                  col("Delivery Address", { kind: "yesno", example: "No" }),
+                  col("Collection Address", { kind: "yesno", example: "Yes", hint: "Yes if you collect goods from here." }),
+                ],
+              },
+              {
+                name: "Contact Locations",
+                columns: [
+                  supplierEmail,
+                  req("Contact Name", { example: "Daniel Price", hint: "Exactly as on the Contacts tab." }),
+                  req("Location Name", { example: "Head Office", hint: "Exactly as on the Locations tab." }),
+                ],
+              },
+              {
+                name: "Finance",
+                columns: [
+                  supplierEmail,
+                  col("Payment Terms", { list: "purchase_payment_terms", example: "30Days", hint: "As set up in Setup › Purchases › Payment Terms." }),
+                  col("Payment Method", { list: "purchase_payment_methods", example: "Bacs", hint: "As set up in Setup › Purchases › Payment Method." }),
+                  col("Credit Limit", { kind: "number", example: "10000", hint: "How much credit this supplier gives you." }),
+                  col("Supplier Posting Group", { list: "purchase_posting_groups", example: "UK", hint: "As set up in Setup › Posting Groups." }),
+                  col("VAT Business Group", { list: "vat_business_groups", example: "UK" }),
+                  col("Payable Bank", { list: "bank_accounts", example: "Revolut GBP", hint: "Which of your bank accounts you pay them from." }),
+                  col("Payable GL Account", { list: "gl_posting_accounts", example: "2510 - Trade Payables", hint: "The ledger account. Just the code, e.g. 2510, works too." }),
+                  col("Finance Contact", { maxLength: 255, example: "Helen Shaw" }),
+                  col("Finance Email", { kind: "email", maxLength: 255, example: "accounts@northernframes.co.uk" }),
+                  col("Finance Phone", { maxLength: 50, example: "0161 496 0199" }),
+                  col("Bank Name", { maxLength: 255, example: "HSBC", hint: "Their own bank, for paying them." }),
+                  col("Bank Account Name", { maxLength: 255, example: "Northern Frames Ltd" }),
+                  col("Sort Code", { maxLength: 50, example: "40-00-00" }),
+                  col("Account No", { maxLength: 50, example: "12345678" }),
+                  col("IBAN", { maxLength: 50, example: "GB29NWBK60161331926819" }),
+                  col("SWIFT/BIC", { maxLength: 50, example: "HBUKGB4B" }),
+                ],
+              },
+              {
+                name: "Notes",
+                columns: [
+                  supplierEmail,
+                  col("Note Date", { kind: "date", example: "2026-03-14", hint: "Year-month-day. Empty means today." }),
+                  col("Title", { maxLength: 255, example: "Price list for 2026", hint: "Empty means Untitled note." }),
+                  req("Note", { example: "New prices from April. Frames up 4%." }),
+                ],
+              },
+            ],
+            [
+              "Start with the General tab: one row per supplier, each with its own Supplier Email.",
+              "Their main contact and address can go on the General row. Use the other tabs only for extra contacts, addresses, finance details and notes.",
+              "On the other tabs, put the same Supplier Email on each row to link it to its supplier.",
+              "Contact Locations links a contact to an address by their names on the Contacts and Locations tabs.",
+              "You don't fill in supplier numbers: new suppliers get the next one (e.g. SU0007) automatically.",
+            ],
+          ),
         ],
       },
     ],
@@ -483,8 +497,8 @@ export const MIGRATION_GROUPS: MigrationGroup[] = [
                 name: "General",
                 required: true,
                 columns: [
-                  col("Item Code", { maxLength: 50, example: "IT0018", hint: "Leave empty to get the next number, like ticking Auto on the item form. Or type your own; each code can be used once. Importing the same code again updates that item." }),
-                  req("Item Name", { maxLength: 255, example: "Hygge Soro Blue", hint: "Each item needs its own name. The Purchase and Sales tabs use it to find this item." }),
+                  col("Item Code", { maxLength: 50, hint: "Leave empty to get the next number (e.g. IT0018), like ticking Auto on the item form. Or type your own; each code can be used once. Importing the same code again updates that item." }),
+                  req("Item Name", { maxLength: 255, example: "Trailblazer 500 E-Bike", hint: "Each item needs its own name. The Purchase and Sales tabs use it to find this item." }),
                   col("Category", { list: "item_categories", example: "Bikes" }),
                   col("Brand", { list: "item_brands", example: "Hygge Bikes" }),
                   col("Item Type", { options: ITEM_TYPES, example: "Inventory", hint: "Empty means Inventory." }),
@@ -527,43 +541,6 @@ export const MIGRATION_GROUPS: MigrationGroup[] = [
       },
     ],
   },
-  {
-    key: "opening_balance",
-    title: "Opening Balance",
-    icon: "solar:scale-linear",
-    permissionModule: "dm_opening_balance",
-    tip: "Balances are matched to items, customers and suppliers by their codes.",
-    sections: [
-      {
-        title: "Opening Balance",
-        targets: [
-          target("ob_stock", "Stock", "How much of each item you hold today.", "Opening Stock", [
-            req("Item Code", { example: "IT0001" }),
-            req("Warehouse Code", { example: "WH01" }),
-            req("Quantity", { kind: "number", example: "25" }),
-            req("Unit Cost", { kind: "number", example: "380" }),
-            col("Batch / Serial No", { example: "" }),
-          ]),
-          target("ob_customer", "Customer", "What each customer still owes you.", "Customer Opening Balances", [
-            req("Customer Code", { example: "CU0001" }),
-            req("Invoice No", { example: "INV-1043" }),
-            req("Invoice Date", { kind: "date", example: "2026-11-20" }),
-            col("Due Date", { kind: "date", example: "2026-12-20" }),
-            req("Amount Owed", { kind: "number", example: "1250.00" }),
-            col("Currency", { example: "GBP" }),
-          ]),
-          target("ob_supplier", "Supplier", "What you still owe each supplier.", "Supplier Opening Balances", [
-            req("Supplier Code", { example: "SU0001" }),
-            req("Invoice No", { example: "PINV-889" }),
-            req("Invoice Date", { kind: "date", example: "2026-11-18" }),
-            col("Due Date", { kind: "date", example: "2026-12-18" }),
-            req("Amount Owed", { kind: "number", example: "4300.00" }),
-            col("Currency", { example: "GBP" }),
-          ]),
-        ],
-      },
-    ],
-  },
 ];
 
 /** Tabs on the page. Each one can be imported on its own, in any order. */
@@ -588,19 +565,5 @@ export const MIGRATION_CATEGORIES: MigrationCategory[] = [
     icon: "solar:box-minimalistic-linear",
     description: "The products you buy and sell, with their purchase and sales prices.",
     groups: ["items"],
-  },
-  {
-    key: "setup",
-    title: "Warehouses & Setup",
-    icon: "tabler:building-warehouse",
-    description: "Where you keep stock, your stores, and how you group and count items.",
-    groups: ["warehouses", "stores", "inventory_setup"],
-  },
-  {
-    key: "opening",
-    title: "Opening Balances",
-    icon: "solar:scale-linear",
-    description: "The stock you hold and the money owed to and by you today.",
-    groups: ["opening_balance"],
   },
 ];

@@ -33,7 +33,12 @@ export type ImportListKey =
   | "uoms"
   | "item_categories"
   | "item_brands"
-  | "vat_product_groups";
+  | "vat_product_groups"
+  | "purchase_payment_terms"
+  | "purchase_payment_methods"
+  | "purchase_posting_groups"
+  | "bank_accounts"
+  | "gl_posting_accounts";
 
 /** The values of each setup list, as the import API sends them for the template. */
 export type ImportLists = Partial<Record<ImportListKey, string[]>>;
@@ -59,7 +64,7 @@ export interface ImportTemplate {
   tips?: string[];
 }
 
-/** One spreadsheet row, keyed by the template's column label. Row 2 is the first row under the headers. */
+/** One spreadsheet row, keyed by the template's column label. `rowNumber` is its row in Excel (3 is the first under the headers). */
 export interface ImportRow {
   /** The template sheet it came from. */
   sheet: string;

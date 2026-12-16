@@ -29,6 +29,7 @@ import {
   saveContact,
   saveContactLocation,
   saveLocation,
+  saveMainContactAndAddress,
   saveNote,
   type PartyRole,
 } from "@/lib/services/data-migration/party-import";
@@ -236,7 +237,9 @@ export function importCustomerRows(
       save: async (row) => {
         switch (tabOf(row)) {
           case "General":
-            return saveGeneral(client, lookups, seen, user, row);
+            await saveGeneral(client, lookups, seen, user, row);
+            // Their main address is where invoices and deliveries go.
+            return saveMainContactAndAddress(client, lookups, row.values, { "Billing Address": "Yes", "Delivery Address": "Yes" });
           case "Contacts":
             return saveContact(client, lookups, row.values);
           case "Locations":

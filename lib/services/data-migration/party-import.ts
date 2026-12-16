@@ -9,6 +9,7 @@ import { text } from "@/lib/import/values";
 import {
   date,
   email,
+  mainContactAndAddress,
   optionalYesNo,
   required,
   RowError,
@@ -25,6 +26,8 @@ export interface PartyRole {
   codeColumn: "customer_code" | "supplier_code" | "srm_code";
   /** Rows find their party by its email (one per party in a company) instead of by its code. */
   linkByEmail?: boolean;
+  /** Rows find their party by its Previous Code: its code in the system the company is moving from. */
+  linkByPreviousCode?: boolean;
   /** One file with General, Contacts, Locations… tabs: messages name the tab to fix. */
   tabbed?: boolean;
   /** parties flag marking the role. */
@@ -125,10 +128,11 @@ export class PartyLookups extends SetupLookups {
   async party(code: string): Promise<string | null> {
     const key = code.toUpperCase();
     if (!this.parties.has(key)) {
-      const { flag, codeColumn, linkByEmail, noun } = this.role;
+      const { flag, codeColumn, linkByEmail, linkByPreviousCode, noun } = this.role;
+      const linkColumn = linkByEmail ? "email" : linkByPreviousCode ? "previous_code" : codeColumn;
       const { rows } = await this.client.query<{ id: string; code: string | null; total: number }>(
         `SELECT id, ${codeColumn} AS code, COUNT(*) OVER ()::int AS total FROM parties
-          WHERE company_id = $1 AND ${flag} AND UPPER(TRIM(${linkByEmail ? "email" : codeColumn})) = $2
+          WHERE company_id = $1 AND ${flag} AND UPPER(TRIM(${linkColumn})) = $2
           ORDER BY ${codeColumn} LIMIT 5`,
         [this.companyId, key.trim()],
       );
@@ -334,6 +338,22 @@ export async function saveContactLocation(client: PoolClient, lookups: PartyLook
       WHERE NOT EXISTS (SELECT 1 FROM party_address_contacts WHERE address_id = $1 AND contact_id = $2)`,
     [address.rows[0].id, contact.rows[0].id],
   );
+}
+
+/* ---------------------------------------------- main contact and address on the General tab */
+
+/**
+ * The main contact and address typed on a General row, saved as a Contacts row and a Locations row
+ * would be (the contact as primary, the address as main) and linked to each other.
+ */
+export async function saveMainContactAndAddress(client: PoolClient, lookups: PartyLookups, values: Values, addressFlags: Values) {
+  const { contact, address } = mainContactAndAddress(values, addressFlags);
+  const key: Values = { [lookups.role.codeLabel]: values[lookups.role.codeLabel] ?? "" };
+  if (contact) await saveContact(client, lookups, { ...key, ...contact });
+  if (address) await saveLocation(client, lookups, { ...key, ...address });
+  if (contact && address) {
+    await saveContactLocation(client, lookups, { ...key, "Contact Name": contact["Contact Name"], "Location Name": address["Location Name"] });
+  }
 }
 
 /* --------------------------------------------------------------------- Notes */
