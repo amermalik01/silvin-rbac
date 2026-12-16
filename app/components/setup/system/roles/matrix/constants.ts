@@ -60,6 +60,7 @@ export const MODULE_ICONS: Record<string, string> = {
   purchase: "solar:bag-4-linear",
   inventory: "solar:box-linear",
   hr: "solar:users-group-rounded-linear",
+  support: "solar:headphones-round-linear",
   reports: "solar:chart-2-linear",
   data_migration: "solar:transfer-vertical-linear",
 };
