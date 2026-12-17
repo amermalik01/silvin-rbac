@@ -31,7 +31,7 @@ import {
   cardClass,
 } from "../ticketUi";
 import type { QuickChange, QuickChangeTarget } from "../useTicketQuickChange";
-import { Avatar, Card, Empty, Row, dateText, todayIso } from "./pageUi";
+import { Avatar, Card, Empty, ProductImage, Row, dateText, todayIso } from "./pageUi";
 import { HistoryIcon } from "./HistoryTab";
 
 /** The fields Details can change in place. */
@@ -273,9 +273,12 @@ export default function DetailsTab({
                 </button>
               </Row>
             </dl>
-            <span className="hidden h-28 w-28 shrink-0 items-center justify-center rounded-xl bg-slate-50 text-slate-400 sm:flex dark:bg-slate-800/60">
-              <Icon icon="tabler:bike" className="text-6xl" />
-            </span>
+            <ProductImage
+              src={t.item_image}
+              alt={t.product_name ?? "Product"}
+              className="hidden h-28 w-28 bg-slate-50 text-slate-400 sm:flex dark:bg-slate-800/60"
+              iconClass="text-6xl"
+            />
           </div>
         </Card>
 

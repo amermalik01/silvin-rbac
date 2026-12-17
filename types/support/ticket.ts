@@ -108,6 +108,8 @@ export interface SupportTicketDetail {
   item_id: string | null;
   item_code: string | null;
   product_name: string | null;
+  /** The linked item's picture, if it has one. */
+  item_image: string | null;
   serial_no: string | null;
   sales_order_id: string | null;
   order_no: string | null;

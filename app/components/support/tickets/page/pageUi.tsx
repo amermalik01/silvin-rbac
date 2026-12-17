@@ -3,7 +3,7 @@
 
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import { format, parseISO } from "date-fns";
 
@@ -86,6 +86,23 @@ export function Avatar({ name, size = "h-9 w-9 text-xs" }: { name: string; size?
   return (
     <span className={`flex shrink-0 items-center justify-center rounded-full font-bold ${size} ${color}`}>
       {initials(name) || "?"}
+    </span>
+  );
+}
+
+/** The product's picture; a general product icon when there is none or it fails to load. Pass the display class (flex) in className. */
+export function ProductImage({ src, alt, className, iconClass }: { src: string | null; alt: string; className: string; iconClass: string }) {
+  const [failed, setFailed] = useState<string | null>(null);
+  const showImage = !!src && failed !== src;
+
+  return (
+    <span className={`shrink-0 items-center justify-center overflow-hidden rounded-xl ${className}`}>
+      {showImage ? (
+        // eslint-disable-next-line @next/next/no-img-element -- item pictures come from any host
+        <img src={src} alt={alt} className="h-full w-full object-contain" onError={() => setFailed(src)} />
+      ) : (
+        <Icon icon="tabler:package" className={iconClass} aria-hidden />
+      )}
     </span>
   );
 }

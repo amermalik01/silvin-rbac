@@ -24,7 +24,7 @@ import type { SupportTicketDetail } from "@/types/support/ticket";
 
 import { PRIORITY_BADGE, PRIORITY_DOT, STATUS_BADGE, STATUS_DOT, cardClass, fetchData, secondaryButtonClass } from "./ticketUi";
 import { useTicketQuickChange } from "./useTicketQuickChange";
-import { Picker } from "./page/pageUi";
+import { Picker, ProductImage } from "./page/pageUi";
 import DetailsTab from "./page/DetailsTab";
 import CommunicationTab from "./page/CommunicationTab";
 import PartsServiceTab from "./page/PartsServiceTab";
@@ -107,9 +107,12 @@ export default function TicketView({ slug, id }: { slug: string; id: string }) {
       <section className={cardClass}>
         <div className="flex flex-col gap-4 p-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex min-w-0 items-center gap-4">
-            <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
-              <Icon icon="tabler:bike" className="text-4xl" />
-            </span>
+            <ProductImage
+              src={t.item_image}
+              alt={t.product_name ?? "Product"}
+              className="flex h-16 w-16 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+              iconClass="text-4xl"
+            />
             <div className="min-w-0">
               <h1 className="flex flex-wrap items-center gap-3 text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
                 <span className="rounded-md bg-emerald-50 px-2.5 py-0.5 text-lg font-bold text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
@@ -124,7 +127,7 @@ export default function TicketView({ slug, id }: { slug: string; id: string }) {
                 </span>
                 {(t.serial_no || t.product_name) && (
                   <span className="inline-flex items-center gap-1.5">
-                    <Icon icon="tabler:bike" className="text-lg text-slate-500" />
+                    <Icon icon="tabler:package" className="text-lg text-slate-500" />
                     {t.serial_no ?? t.product_name}
                     {t.serial_no && t.product_name && ` (${t.product_name})`}
                   </span>

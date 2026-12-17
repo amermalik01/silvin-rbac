@@ -423,6 +423,7 @@ export class SupportTicketService {
          t.customer_no AS customer_id, t.customer_name,
          NULLIF(t.email, '') AS email, NULLIF(t.telephone, '') AS phone,
          t.item_id, i.item_code, NULLIF(t.product_name, '') AS product_name,
+         NULLIF(i.image_url, '') AS item_image,
          NULLIF(t.batch_frame_no, '') AS serial_no,
          t.sales_order_id, NULLIF(t.link_to_so, '') AS order_no,
          t.ticket_type, t.category, t.priority, t.status,
