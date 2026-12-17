@@ -4,6 +4,7 @@ import { authorize, type AccessRule, type AuthContext } from "@/lib/auth/authori
 import { authorizeSelf } from "@/lib/auth/self";
 import { LeaveService } from "@/lib/services/hr/leave.service";
 import { LeaveError } from "@/lib/services/hr/leave-error";
+import { SupportTicketError, SupportTicketService } from "@/lib/services/support/ticket.service";
 
 export type AttachmentAction = "view" | "upload";
 
@@ -38,6 +39,18 @@ const ATTACHMENT_MODULES: Record<string, AttachmentModuleRule> = {
   prospect: {
     view: ["prospect.view"],
     upload: ["prospect.edit"],
+  },
+  support_ticket: {
+    view: ["support_ticket.view"],
+    upload: ["support_ticket.edit"],
+    async checkRecord(ctx, recordId) {
+      try {
+        await SupportTicketService.find(ctx, recordId);
+      } catch (err) {
+        if (err instanceof SupportTicketError) throw new AttachmentError(err.message, 404);
+        throw err;
+      }
+    },
   },
   leave: {
     view: ["hr_leave.view"],

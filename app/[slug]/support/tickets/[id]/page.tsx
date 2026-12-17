@@ -1,13 +1,18 @@
 // app/[slug]/support/tickets/[id]/page.tsx
 
-import { redirect } from "next/navigation";
+import { Suspense } from "react";
 
-/* The ticket view page is hidden for now (TicketView is kept for later): open the list instead. */
+import TicketView from "@/app/components/support/tickets/TicketView";
+
 export default async function SupportTicketPage({
   params,
 }: {
   params: Promise<{ slug: string; id: string }>;
 }) {
-  const { slug } = await params;
-  redirect(`/${slug}/support/tickets`);
+  const { slug, id } = await params;
+  return (
+    <Suspense>
+      <TicketView slug={slug} id={id} />
+    </Suspense>
+  );
 }

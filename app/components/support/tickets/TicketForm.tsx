@@ -15,6 +15,7 @@ import { DatePicker } from "@/components/ui/date-picker";
 import {
   NEW_TICKET_STATUSES,
   TICKET_CATEGORIES,
+  TICKET_NEXT_ACTIONS,
   TICKET_DEPARTMENTS,
   TICKET_PRIORITIES,
   TICKET_SOURCES,
@@ -138,15 +139,6 @@ const PRIORITY_ACTIVE: Record<TicketPriority, string> = {
   Low: "border-emerald-500 bg-emerald-50 text-emerald-700 ring-1 ring-emerald-500 dark:bg-emerald-950/40 dark:text-emerald-300",
 };
 
-const NEXT_ACTIONS = [
-  "Call the customer",
-  "Reply to the customer",
-  "Check warranty",
-  "Order parts",
-  "Dispatch replacement part",
-  "Book a service",
-  "Collect the bike",
-];
 
 function Section({ title, icon, children }: { title: string; icon: string; children: ReactNode }) {
   return (
@@ -292,6 +284,7 @@ export default function TicketForm({ slug, ticket }: { slug: string; ticket?: Su
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => setForm((f) => ({ ...f, [key]: value }));
 
   const listHref = `/${slug}/support/tickets`;
+  const viewHref = ticket ? `${listHref}/${ticket.id}` : listHref;
   const statuses: readonly TicketStatus[] = ticket ? TICKET_STATUSES : NEW_TICKET_STATUSES;
 
   /* An assignee who has since left still shows on an old ticket. */
@@ -310,7 +303,7 @@ export default function TicketForm({ slug, ticket }: { slug: string; ticket?: Su
       if (ticket) {
         await sendJson<SupportTicketDetail>(`/api/support/tickets/${ticket.id}`, "PUT", form);
         toast.success(`Ticket ${ticket.ticket_no} saved`);
-        router.push(listHref);
+        router.push(viewHref);
         router.refresh();
         return;
       }
@@ -340,7 +333,7 @@ export default function TicketForm({ slug, ticket }: { slug: string; ticket?: Su
             ? [
                 { label: "Support" },
                 { label: "Tickets", href: listHref },
-                { label: ticket.ticket_no },
+                { label: ticket.ticket_no, href: viewHref },
                 { label: "Edit" },
               ]
             : [{ label: "Support" }, { label: "Tickets", href: listHref }, { label: "Create Ticket" }]
@@ -629,7 +622,7 @@ export default function TicketForm({ slug, ticket }: { slug: string; ticket?: Su
                   className={inputClass}
                 />
                 <datalist id="ticket-next-actions">
-                  {NEXT_ACTIONS.map((a) => (
+                  {TICKET_NEXT_ACTIONS.map((a) => (
                     <option key={a} value={a} />
                   ))}
                 </datalist>
@@ -652,7 +645,7 @@ export default function TicketForm({ slug, ticket }: { slug: string; ticket?: Su
 
       {/* ACTIONS */}
       <div className={`${cardClass} flex flex-col-reverse gap-3 p-4 sm:flex-row sm:items-center sm:justify-between`}>
-        <Link href={listHref} className={secondaryButtonClass}>
+        <Link href={viewHref} className={secondaryButtonClass}>
           <Icon icon="tabler:arrow-left" className="text-base" />
           Back
         </Link>

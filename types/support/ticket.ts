@@ -1,6 +1,18 @@
 // types/support/ticket.ts
 
-import type { TicketPriority, TicketStatus, TicketType } from "@/lib/support/ticket-options";
+import type {
+  ClaimStatus,
+  ClaimType,
+  CommChannel,
+  CommDirection,
+  CostAllocation,
+  FollowUpReminder,
+  HistoryFilter,
+  HistoryKind,
+  TicketPriority,
+  TicketStatus,
+  TicketType,
+} from "@/lib/support/ticket-options";
 
 export interface SupportTicketRow {
   id: string;
@@ -52,6 +64,8 @@ export interface SupportTicketProductOption {
   id: string;
   code: string;
   name: string;
+  /** Standard cost, used as the unit cost when the item is added as a part. */
+  cost: number;
 }
 
 /** A sales order a ticket can be about. */
@@ -114,6 +128,120 @@ export interface SupportTicketDetail {
   created_by_name: string | null;
   updated_at: string;
   activity: SupportTicketActivity[];
+  /** Date the order was placed, when the ticket is linked to a sales order. */
+  order_date: string | null;
+  purchase_date: string | null;
+  warranty_until: string | null;
+  follow_up_date: string | null;
+  follow_up_reminder: FollowUpReminder | null;
+  communication_count: number;
+  attachment_count: number;
+}
+
+/* ── Ticket page tabs ─────────────────────────────────────────────────────── */
+
+export interface SupportTicketCommunication {
+  id: string;
+  channel: CommChannel;
+  direction: CommDirection;
+  subject: string | null;
+  body: string;
+  contact_name: string | null;
+  contact_address: string | null;
+  call_minutes: number | null;
+  occurred_at: string;
+  created_by_name: string | null;
+}
+
+export interface SupportTicketParticipant {
+  /** user id, or "customer" for the ticket's customer. */
+  key: string;
+  name: string;
+  subtitle: string;
+  role: "Primary" | "Owner" | "Follower";
+}
+
+export interface SupportTicketCommunicationPage {
+  items: SupportTicketCommunication[];
+  counts: Record<CommChannel, number>;
+  participants: SupportTicketParticipant[];
+}
+
+export interface SupportTicketPartLine {
+  id: string;
+  item_id: string | null;
+  item_code: string;
+  description: string;
+  quantity: number;
+  unit_cost: number;
+  allocation: CostAllocation;
+}
+
+export interface SupportTicketServiceLine {
+  id: string;
+  service_name: string;
+  description: string | null;
+  hours: number;
+  rate: number;
+  allocation: CostAllocation;
+}
+
+export interface SupportTicketCosts {
+  parts: SupportTicketPartLine[];
+  services: SupportTicketServiceLine[];
+  notes: string;
+  /** The company's Standard VAT rate, in percent. */
+  vat_rate: number;
+  currency: string;
+}
+
+export interface SupportWarrantyClaim {
+  id: string;
+  claim_no: string;
+  supplier_id: string | null;
+  supplier_name: string;
+  claim_type: ClaimType;
+  status: ClaimStatus;
+  amount: number;
+  submitted_date: string | null;
+  reference: string | null;
+  notes: string | null;
+  created_at: string;
+  created_by_name: string | null;
+}
+
+export interface SupportTicketWarranty {
+  purchase_date: string | null;
+  warranty_until: string | null;
+  order_no: string | null;
+  order_date: string | null;
+  product_name: string | null;
+  serial_no: string | null;
+  /** Parts and services allocated to warranty on this ticket. */
+  warranty_cost: number;
+  claims: SupportWarrantyClaim[];
+}
+
+export interface SupportTicketSupplierOption {
+  id: string;
+  name: string;
+  code: string | null;
+}
+
+export interface SupportTicketHistoryEntry {
+  id: string;
+  kind: HistoryKind;
+  title: string;
+  detail: string | null;
+  user_id: string | null;
+  user_name: string | null;
+  at: string;
+}
+
+export interface SupportTicketHistory {
+  entries: SupportTicketHistoryEntry[];
+  counts: Record<Exclude<HistoryFilter, "all">, number>;
+  users: { id: string; name: string }[];
 }
 
 /** What a quick change replaced, so it can be undone. */

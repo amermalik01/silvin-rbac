@@ -84,7 +84,7 @@ function baseWhere(ctx: AuthContext, range: TicketRange): Where {
 }
 
 /** "Own" scope: only tickets they raised or are assigned to. Empty for wider scopes. */
-function ownSql(ctx: AuthContext, param: string): string {
+export function ownSql(ctx: AuthContext, param: string): string {
   return ctx.scope === "own" ? ` AND (t.created_by = ${param} OR t.assign_person_id = ${param})` : "";
 }
 
@@ -94,11 +94,11 @@ const CLOSE_DATE_SQL = (isDoneParam: string) =>
 
 const isDone = (status: TicketStatus) => DONE_STATUSES.includes(status);
 
-function isUniqueViolation(err: unknown): boolean {
+export function isUniqueViolation(err: unknown): boolean {
   return typeof err === "object" && err !== null && "code" in err && err.code === "23505";
 }
 
-async function inTransaction<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
+export async function inTransaction<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
   const client = await pool.connect();
 
   try {
@@ -377,7 +377,8 @@ export class SupportTicketService {
     const term = `%${search.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 
     const result = await runQuery<SupportTicketProductOption>(
-      `SELECT id, item_code AS code, name
+      `SELECT id, item_code AS code, name,
+              COALESCE(standard_cost, standard_purchase_price, 0)::float AS cost
        FROM items
        WHERE company_id = $1 AND deleted_at IS NULL AND status = 1
          AND ($2 = '%%' OR name ILIKE $2 OR item_code ILIKE $2 OR barcode ILIKE $2)
@@ -435,11 +436,21 @@ export class SupportTicketService {
          to_char(t.close_date, 'YYYY-MM-DD') AS close_date,
          to_char(t.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS created_at,
          COALESCE(NULLIF(c.name, ''), c.email) AS created_by_name,
-         to_char(t.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS updated_at
+         to_char(t.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS updated_at,
+         to_char(so.order_date, 'YYYY-MM-DD') AS order_date,
+         to_char(t.purchase_date, 'YYYY-MM-DD') AS purchase_date,
+         to_char(t.warranty_until, 'YYYY-MM-DD') AS warranty_until,
+         to_char(t.follow_up_date, 'YYYY-MM-DD') AS follow_up_date,
+         t.follow_up_reminder,
+         (SELECT count(*)::int FROM support_ticket_communications m
+           WHERE m.company_id = t.company_id AND m.ticket_id = t.id) AS communication_count,
+         (SELECT count(*)::int FROM attachments a
+           WHERE a.company_id = t.company_id AND a.module = 'support_ticket' AND a.record_id = t.id) AS attachment_count
        FROM support_tickets t
        LEFT JOIN users u ON u.id = t.assign_person_id
        LEFT JOIN users c ON c.id = t.created_by
        LEFT JOIN items i ON i.id = t.item_id
+       LEFT JOIN sales_orders so ON so.id = t.sales_order_id
        WHERE t.id = $1 AND t.company_id = $2${ownSql(ctx, "$3")}`,
       ctx.scope === "own" ? [id, ctx.companyId, ctx.userId] : [id, ctx.companyId],
     );

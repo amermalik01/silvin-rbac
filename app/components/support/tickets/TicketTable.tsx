@@ -3,6 +3,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import Link from "next/link";
 import { Icon } from "@iconify/react";
 
 import { Hint } from "@/components/ui/hint";
@@ -116,7 +117,12 @@ export default function TicketTable({
                 >
                   <td className="whitespace-nowrap px-4 py-3">
                     <span className="inline-flex items-center gap-1.5">
-                      <span className="font-semibold text-emerald-700 dark:text-emerald-400">{t.ticket_no}</span>
+                      <Link
+                        href={`/${slug}/support/tickets/${t.id}`}
+                        className="font-semibold text-emerald-700 underline decoration-emerald-300 underline-offset-2 hover:decoration-emerald-700 dark:text-emerald-400"
+                      >
+                        {t.ticket_no}
+                      </Link>
                       {t.source === "Email" && (
                         <Hint label="Came in by email">
                           <Icon icon="solar:letter-linear" className="text-base text-emerald-700" />
@@ -157,7 +163,7 @@ export default function TicketTable({
                   </td>
                   {/* Kept in view when the table scrolls sideways. */}
                   <td className="sticky right-0 w-12 bg-white px-2 py-2 text-right dark:bg-slate-950">
-                    {canEdit && <TicketActionsMenu ticket={t} slug={slug} onChange={onQuickChange} />}
+                    <TicketActionsMenu ticket={t} slug={slug} canEdit={canEdit} onChange={onQuickChange} />
                   </td>
                 </tr>
               ))}
