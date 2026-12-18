@@ -110,5 +110,7 @@ export interface LeaveSummary {
   offToday: LeaveRequest[];
   upcoming: LeaveRequest[];
   daysTakenThisYear: number;
+  /** Approved leave days per month (index 0 = January) for the chosen year and the year before. */
+  trend: { thisYear: number[]; lastYear: number[] };
   balances: EmployeeLeaveBalance[];
 }

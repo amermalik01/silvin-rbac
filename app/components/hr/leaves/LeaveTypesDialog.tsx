@@ -172,7 +172,7 @@ export default function LeaveTypesDialog({
                         ? `Each person's entitled holidays (HR record)${t.days_allowed > 0 ? `, else ${t.days_allowed} days` : ""}`
                         : t.days_allowed > 0
                           ? `${t.days_allowed} days a year`
-                          : "No yearly limit"}{" "}
+                          : "Taken as needed"}{" "}
                       · {t.is_paid ? "Paid" : "Unpaid"}
                       {t.description ? ` · ${t.description}` : ""}
                     </div>
@@ -264,7 +264,7 @@ function TypeForm({
             className={inputClass}
           />
           <span className="block text-[11px] font-normal text-slate-500">
-            0 means no limit
+            0 = taken as needed, no yearly allowance (sick, compassionate, unpaid)
           </span>
         </label>
       </div>

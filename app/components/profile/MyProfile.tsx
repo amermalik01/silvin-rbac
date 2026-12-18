@@ -321,10 +321,12 @@ export default function MyProfile() {
                           <span className="truncate">{b.leave_type_name}</span>
                         </div>
                         <div className="mt-1 text-lg font-bold tabular-nums text-slate-900 dark:text-slate-100">
-                          {b.remaining === null ? "No limit" : `${formatLeaveDays(Math.max(b.remaining, 0))} left`}
+                          {b.remaining === null
+                            ? `${formatLeaveDays(b.taken)} taken`
+                            : `${formatLeaveDays(Math.max(b.remaining, 0))} left`}
                         </div>
                         <div className="text-[11px] text-slate-500">
-                          {formatLeaveDays(b.taken)} taken
+                          {b.remaining === null ? "Taken as needed" : `${formatLeaveDays(b.taken)} taken`}
                           {b.pending > 0 ? ` · ${formatLeaveDays(b.pending)} waiting` : ""}
                         </div>
                       </div>

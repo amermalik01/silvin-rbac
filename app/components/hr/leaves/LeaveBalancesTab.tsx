@@ -65,7 +65,11 @@ function UsageBar({ b, thin = false }: { b: LeaveBalance; thin?: boolean }) {
 
 function LeftText({ b }: { b: LeaveBalance }) {
   if (b.allowance === null) {
-    return <span className="text-xs text-slate-500">{b.taken > 0 ? `${formatLeaveDays(b.taken)} taken` : "No limit"}</span>;
+    return (
+      <span className="text-xs text-slate-500">
+        <strong className="text-sm text-slate-900 dark:text-slate-100">{formatLeaveDays(b.taken)}</strong> taken · as needed
+      </span>
+    );
   }
 
   const left = b.remaining ?? 0;
@@ -263,7 +267,7 @@ export default function LeaveBalancesTab({ balances, loading, year }: Props) {
                           {main.allowance !== null && <UsageBar b={main} thin />}
                         </>
                       ) : (
-                        <span className="text-xs text-slate-400">No limited leave types</span>
+                        <span className="text-xs text-slate-400">Only leave taken as needed</span>
                       )}
                     </span>
 
@@ -299,10 +303,10 @@ export default function LeaveBalancesTab({ balances, loading, year }: Props) {
                               <LeftText b={b} />
                             </div>
                             {b.allowance !== null && <UsageBar b={b} />}
-                            {(b.taken > 0 || b.pending > 0 || note) && (
+                            {((b.taken > 0 && b.allowance !== null) || b.pending > 0 || note) && (
                               <div className="mt-1 text-[11px] text-slate-500">
-                                {b.taken > 0 && `${formatLeaveDays(b.taken)} taken`}
-                                {b.taken > 0 && b.pending > 0 && " · "}
+                                {b.taken > 0 && b.allowance !== null && `${formatLeaveDays(b.taken)} taken`}
+                                {b.taken > 0 && b.allowance !== null && b.pending > 0 && " · "}
                                 {b.pending > 0 && `${formatLeaveDays(b.pending)} waiting for approval`}
                                 {note && (b.taken > 0 || b.pending > 0) && " · "}
                                 {note}
