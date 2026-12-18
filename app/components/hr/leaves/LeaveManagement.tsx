@@ -3,7 +3,7 @@
 "use client";
 
 import { useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { Icon } from "@iconify/react";
 import useSWR from "swr";
 import { toast } from "sonner";
@@ -103,14 +103,21 @@ export default function LeaveManagement() {
   const { slug } = useParams<{ slug: string }>();
   const { can, isAdmin } = usePermissions();
   const confirm = useConfirm();
+  // Links from the HR Dashboard: ?request=1 opens the request form, ?status=pending shows what's waiting.
+  const searchParams = useSearchParams();
 
   const thisYear = new Date().getFullYear();
   const [year, setYear] = useState(thisYear);
   const [tab, setTab] = useState<Tab>("requests");
   const [refreshKey, setRefreshKey] = useState(0);
-  const [filters, setFilters] = useState<RequestFilters>({ status: "", employeeId: "", typeId: "", search: "" });
+  const [filters, setFilters] = useState<RequestFilters>(() => ({
+    status: searchParams.get("status") === "pending" ? "pending" : "",
+    employeeId: "",
+    typeId: "",
+    search: "",
+  }));
 
-  const [requestOpen, setRequestOpen] = useState(false);
+  const [requestOpen, setRequestOpen] = useState(() => searchParams.get("request") === "1");
   const [editing, setEditing] = useState<LeaveRequest | null>(null);
   const [typesOpen, setTypesOpen] = useState(false);
   const [hoursOpen, setHoursOpen] = useState(false);

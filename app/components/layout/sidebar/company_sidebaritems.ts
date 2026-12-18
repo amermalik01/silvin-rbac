@@ -252,6 +252,11 @@ export const getCompanySidebarItems = (slug: string): MenuItem[] => [
         // icon: "solar:users-group-two-rounded-linear",
         children: [
           {
+            id: "HR Dashboard",
+            name: "HR Dashboard",
+            url: `/${slug}/hr/dashboard`,
+          },
+          {
             id: "Employees",
             name: "Employees",
             // icon: "solar:user-id-linear",
