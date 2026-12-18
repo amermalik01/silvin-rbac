@@ -1,4 +1,4 @@
--- db/migrations/013_hr_dashboard_permission.sql
+-- db/migrations/014_hr_dashboard_permission.sql
 -- HR Dashboard: its own row under HR in Roles & Permissions.
 --   hr_dashboard.view   open HR → HR Dashboard
 -- Its scope decides whose figures show: the whole company, the person's own department, or
