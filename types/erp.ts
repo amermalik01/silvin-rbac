@@ -134,6 +134,11 @@ export type PartyDraft = {
   // 🟢 E-Document Generation Flags
   e_reminder?: boolean;
   e_statement?: boolean;
+  e_statement_email_1?: string | null;
+  e_statement_email_2?: string | null;
+  e_statement_email_3?: string | null;
+  e_statement_email_4?: string | null;
+  e_statement_email_5?: string | null;
   e_invoice?: boolean;
   e_purchase_order?: boolean;
   e_debit_note?: boolean;
