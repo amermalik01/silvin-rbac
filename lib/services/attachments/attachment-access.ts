@@ -2,6 +2,7 @@
 
 import { authorize, type AccessRule, type AuthContext } from "@/lib/auth/authorize";
 import { authorizeSelf } from "@/lib/auth/self";
+import { EmployeeDirectoryService } from "@/lib/services/hr/employee-directory.service";
 import { LeaveService } from "@/lib/services/hr/leave.service";
 import { LeaveError } from "@/lib/services/hr/leave-error";
 import { SupportTicketError, SupportTicketService } from "@/lib/services/support/ticket.service";
@@ -49,6 +50,15 @@ const ATTACHMENT_MODULES: Record<string, AttachmentModuleRule> = {
       } catch (err) {
         if (err instanceof SupportTicketError) throw new AttachmentError(err.message, 404);
         throw err;
+      }
+    },
+  },
+  employee: {
+    view: ["employees.view"],
+    upload: ["employees.create", "employees.edit"],
+    async checkRecord(ctx, recordId) {
+      if (!(await EmployeeDirectoryService.isVisible(ctx, recordId))) {
+        throw new AttachmentError("Employee not found", 404);
       }
     },
   },

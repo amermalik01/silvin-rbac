@@ -101,6 +101,20 @@ export class EmployeeDirectoryService {
     return { rows: rows.rows, total: count.rows[0]?.total ?? 0, page: q.page, pageSize: q.pageSize };
   }
 
+  /** True when the employee is in the user's company and HR scope (used before showing their files). */
+  static async isVisible(ctx: AuthContext, employeeId: string): Promise<boolean> {
+    const scope = await resolveScope(ctx);
+    const params: unknown[] = [ctx.companyId, employeeId];
+    const cond = scopeCondition(scope, params.length + 1);
+    params.push(...cond.params);
+
+    const result = await runQuery<{ id: string }>(
+      `SELECT e.id FROM employees e WHERE e.company_id = $1 AND e.id = $2 AND ${cond.sql}`,
+      params,
+    );
+    return result.rows.length > 0;
+  }
+
   static async summary(ctx: AuthContext): Promise<EmployeeDirectorySummary> {
     const scope = await resolveScope(ctx);
     const cond = scopeCondition(scope, 2);
@@ -150,6 +164,7 @@ export class EmployeeDirectoryService {
         `,
         base,
       ),
+      // New joiners: started in the last three months.
       runQuery<EmployeeNewJoiner>(
         `
         SELECT e.id, ${EMPLOYEE_NAME} AS name,
@@ -157,7 +172,8 @@ export class EmployeeDirectoryService {
                to_char(${STARTED}, 'YYYY-MM-DD') AS start_date
         FROM employees e
         LEFT JOIN hr_designations des ON des.id = e.designation_id
-        WHERE ${visible} AND e.status = 'active' AND ${STARTED} <= CURRENT_DATE
+        WHERE ${visible} AND e.status = 'active'
+          AND ${STARTED} BETWEEN (CURRENT_DATE - INTERVAL '3 months')::date AND CURRENT_DATE
         ORDER BY ${STARTED} DESC, e.created_at DESC
         LIMIT 5
         `,

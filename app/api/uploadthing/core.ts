@@ -9,6 +9,7 @@ import { authorize } from "@/lib/auth/authorize";
 import { AttachmentError, authorizeAttachment } from "@/lib/services/attachments/attachment-access";
 import { EMAIL_SOURCES, EMAIL_TEMPLATE_KEYS } from "@/types/email";
 import { AttachmentService } from "@/lib/services/attachments/attachment.service";
+import { runQuery } from "@/lib/db";
 
 const f = createUploadthing();
 
@@ -75,6 +76,27 @@ export const OurFileRouter = {
         console.error("Failed to save attachment:", error);
         throw new UploadThingError("File uploaded but attachment record could not be saved");
       }
+    }),
+
+  // Employee profile photo (General tab). Same rights as adding the employee's documents.
+  employeePhoto: f({ image: { maxFileSize: "2MB", maxFileCount: 1 } })
+    .input(z.object({ employeeId: z.guid() }))
+    .middleware(async ({ input }) => {
+      try {
+        const ctx = await authorizeAttachment("employee", input.employeeId, "upload");
+        return { companyId: ctx.companyId, employeeId: input.employeeId };
+      } catch (err) {
+        if (err instanceof AttachmentError) throw new UploadThingError(err.message);
+        throw err;
+      }
+    })
+    .onUploadComplete(async ({ metadata, file }) => {
+      const photoUrl = file.ufsUrl ?? file.url;
+      await runQuery(
+        `UPDATE employees SET photo_url = $3, updated_at = now() WHERE id = $1 AND company_id = $2`,
+        [metadata.employeeId, metadata.companyId, photoUrl],
+      );
+      return { photoUrl };
     }),
 
   // Extra files added to an email (price list, terms…). They are not saved on the record:
