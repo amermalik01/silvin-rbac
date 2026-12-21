@@ -650,7 +650,7 @@ export const NEW_EMPLOYEE_DEFAULTS: Partial<Employee> = {
   contract_type: "permanent",
   probation_months: 3,
   salary_currency: "GBP",
-  salary_frequency: "annually",
+  salary_frequency: "Yearly",
   attendance_tracking: true,
   leave_eligible: true,
   payroll_enabled: false,

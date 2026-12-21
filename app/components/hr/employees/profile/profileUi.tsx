@@ -47,11 +47,12 @@ export const PROBATION_OPTIONS: Option[] = [
   { value: "12", label: "12 Months" },
 ];
 
+// Same stored values as the Salary tab's frequency list, so both tabs show the same choice.
 export const PAY_FREQUENCY_OPTIONS: Option[] = [
-  { value: "annually", label: "Annually" },
-  { value: "monthly", label: "Monthly" },
-  { value: "weekly", label: "Weekly" },
-  { value: "hourly", label: "Hourly" },
+  { value: "Yearly", label: "Annually" },
+  { value: "Monthly", label: "Monthly" },
+  { value: "Weekly", label: "Weekly" },
+  { value: "Hourly", label: "Hourly" },
 ];
 
 export const EMPLOYMENT_STATUS_OPTIONS: Option[] = [
