@@ -19,7 +19,7 @@ export async function GET() {
       UserService.employeeOptions(auth.ctx.companyId),
     ]);
 
-    return NextResponse.json({ data, employees });
+    return NextResponse.json({ data, employees, me: { id: auth.ctx.userId, is_admin: auth.ctx.isAdmin } });
   } catch (err) {
     console.error(err);
 
@@ -42,7 +42,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const result = await UserService.create(auth.ctx.companyId, parsed.data);
+    const result = await UserService.create(
+      auth.ctx.companyId,
+      { userId: auth.ctx.userId, isAdmin: auth.ctx.isAdmin },
+      parsed.data,
+    );
 
     if (!result.ok) return userErrorResponse(result.reason);
 

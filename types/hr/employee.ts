@@ -22,7 +22,7 @@ export interface Employee {
   manager_name?: string;
   employment_type_id?: string;
   job_status?: string;
-  start_date?: string;
+  hire_date?: string;
   hours_per_week?: number;
   status?: "active" | "inactive" | "terminated";
 
@@ -150,11 +150,12 @@ export interface EmployeePayload {
   employee: Employee;
   contacts: EmployeeContact[];
   addresses: EmployeeAddress[];
+  /** New employee only: also create a login (roles from Setup → Roles). */
   access?: {
     enable_login: boolean;
     email?: string;
     password?: string;
-    role?: string;
+    role_ids?: string[];
   };
 }
 

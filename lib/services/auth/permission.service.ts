@@ -2,6 +2,7 @@
 
 import { runQuery } from "@/lib/db";
 import { PermissionCacheService } from "@/lib/services/auth/permission-cache.service";
+import { ensureDashboardSetup } from "@/lib/services/dashboard/dashboard-setup";
 import type {
   PermissionScope,
   RbacCatalog,
@@ -10,11 +11,59 @@ import type {
   UserAccess,
 } from "@/types/rbac";
 
+/** Values of users.role that mean "company super admin". */
+export const COMPANY_ADMIN_ROLES = [
+  "admin",
+  "super_admin",
+  "superadmin",
+  "super admin",
+  "company_admin",
+  "owner",
+];
+
+/** System role codes (auth_roles.is_system) that also mean full access. */
+export const COMPANY_ADMIN_ROLE_CODES = [
+  "admin",
+  "super_admin",
+  "superadmin",
+  "company_admin",
+  "owner",
+];
+
+/**
+ * SQL boolean: is user `alias` a company super admin (or platform admin)?
+ * Super admins skip every role-permission check (pages and APIs); only
+ * other users (managers, staff) are limited by their roles.
+ */
+export function companyAdminSql(alias = "u"): string {
+  const roles = COMPANY_ADMIN_ROLES.map((r) => `'${r}'`).join(", ");
+  const codes = COMPANY_ADMIN_ROLE_CODES.map((r) => `'${r}'`).join(", ");
+  return `(
+    ${alias}.is_platform_admin IS TRUE
+    OR LOWER(TRIM(COALESCE(${alias}.role, ''))) IN (${roles})
+    OR EXISTS (
+      SELECT 1
+      FROM user_roles adm_ur
+      INNER JOIN auth_roles adm_r
+        ON adm_r.id = adm_ur.role_id
+       AND adm_r.company_id = adm_ur.company_id
+       AND adm_r.status = true
+      WHERE adm_ur.user_id = ${alias}.id
+        AND adm_ur.company_id = ${alias}.company_id
+        AND adm_r.is_system = true
+        AND LOWER(adm_r.code) IN (${codes})
+    )
+  )`;
+}
+
 export class PermissionService {
   /**
    * CATALOG
    */
   static async catalog(): Promise<RbacCatalog> {
+    // Makes sure "Company Dashboard → View" is listed on the Roles screen.
+    await ensureDashboardSetup();
+
     const [modules, permissions] = await Promise.all([
       runQuery<RbacModule>(
         `
@@ -63,11 +112,11 @@ export class PermissionService {
   ): Promise<UserAccess | null> {
     const user = await runQuery<{ is_admin: boolean }>(
       `
-      SELECT (is_platform_admin IS TRUE OR role = 'admin') AS is_admin
-      FROM users
-      WHERE id = $1
-        AND company_id = $2
-        AND status = 'active'
+      SELECT ${companyAdminSql("u")} AS is_admin
+      FROM users u
+      WHERE u.id = $1
+        AND u.company_id = $2
+        AND u.status = 'active'
       `,
       [userId, companyId],
     );
@@ -101,3 +150,65 @@ export class PermissionService {
     };
   }
 }
+
+
+/* import { pool } from "@/lib/db";
+
+export class PermissionService {
+
+
+  static async list() {
+    const result = await pool.query(`
+      SELECT 
+        p.id, 
+        p.module, 
+        m.parent_module, 
+        m.display_name AS module_display_name,
+        p.action, 
+        p.code, 
+        p.display_name 
+      FROM auth_permissions p
+      LEFT JOIN ref_modules m ON p.module = m.name
+      ORDER BY m.parent_module NULLS FIRST, p.module, p.action
+    `);
+
+    return result.rows;
+  }
+
+  static async byModule(module: string) {
+    const result = await pool.query(
+      `
+      SELECT *
+      FROM auth_permissions
+      WHERE module = $1
+      ORDER BY action
+      `,
+      [module],
+    );
+
+    return result.rows;
+  }
+
+  static async getUserPermissions(
+    userId: string,
+  ): Promise<string[]> {
+    const result = await pool.query(
+      `
+      SELECT DISTINCT p.code
+
+      FROM user_roles ur
+
+      INNER JOIN auth_role_permissions rp
+        ON rp.role_id = ur.role_id
+
+      INNER JOIN auth_permissions p
+        ON p.id = rp.permission_id
+
+      WHERE ur.user_id = $1
+      `,
+      [userId],
+    );
+
+    return result.rows.map((r) => r.code);
+  }
+} */

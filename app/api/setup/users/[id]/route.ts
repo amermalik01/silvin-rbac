@@ -10,6 +10,25 @@ import { userErrorResponse } from "../errors";
 
 type Params = { params: Promise<{ id: string }> };
 
+export async function GET(_req: NextRequest, { params }: Params) {
+  try {
+    const auth = await authorize("hr_roles.view");
+
+    if (!auth.ok) return auth.response;
+
+    const { id } = await params;
+    const data = await UserService.find(auth.ctx.companyId, id);
+
+    if (!data) return userErrorResponse("not_found");
+
+    return NextResponse.json({ data });
+  } catch (err) {
+    console.error(err);
+
+    return NextResponse.json({ error: "Failed to load user" }, { status: 500 });
+  }
+}
+
 export async function PATCH(req: NextRequest, { params }: Params) {
   try {
     const auth = await authorize("hr_roles.edit");
@@ -27,7 +46,12 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       );
     }
 
-    const result = await UserService.update(auth.ctx.companyId, auth.ctx.userId, id, parsed.data);
+    const result = await UserService.update(
+      auth.ctx.companyId,
+      { userId: auth.ctx.userId, isAdmin: auth.ctx.isAdmin },
+      id,
+      parsed.data,
+    );
 
     if (!result.ok) return userErrorResponse(result.reason);
 
