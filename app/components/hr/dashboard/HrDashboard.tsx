@@ -391,13 +391,13 @@ export default function HrDashboard() {
         ))}
       </div>
 
-      {/* TABS */}
-      <nav className="flex gap-1 overflow-x-auto border-b border-slate-200 dark:border-slate-800">
+      {/* TABS: the bottom line is an inset shadow so the tabs fit the strip exactly (no scrollbar). */}
+      <nav className="flex gap-1 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_var(--color-slate-200)] [scrollbar-width:none] dark:shadow-[inset_0_-1px_0_var(--color-slate-800)] [&::-webkit-scrollbar]:hidden">
         {tabs.map((t) =>
           t.active ? (
             <span
               key={t.label}
-              className="-mb-px rounded-t-lg border-b-2 border-emerald-700 bg-emerald-50 shrink-0 px-5 py-2.5 text-sm font-semibold text-emerald-800 dark:border-emerald-400 dark:bg-emerald-950/40 dark:text-emerald-300"
+              className="rounded-t-lg border-b-2 border-emerald-700 bg-emerald-50 shrink-0 px-5 py-2.5 text-sm font-semibold text-emerald-800 dark:border-emerald-400 dark:bg-emerald-950/40 dark:text-emerald-300"
             >
               {t.label}
             </span>
@@ -405,7 +405,7 @@ export default function HrDashboard() {
             <Link
               key={t.label}
               href={href(t.path)}
-              className="-mb-px rounded-t-lg border-b-2 border-transparent shrink-0 px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-200"
+              className="rounded-t-lg border-b-2 border-transparent shrink-0 px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-200"
             >
               {t.label}
             </Link>
