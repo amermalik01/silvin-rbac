@@ -69,6 +69,7 @@ const ERROR_TAB: Record<string, TabId> = {
   date_of_birth: "general",
   job_status: "general",
   hire_date: "general",
+  termination_date: "general",
   job_title: "general",
   department_id: "general",
   basic_salary: "general",

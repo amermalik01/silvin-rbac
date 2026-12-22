@@ -14,6 +14,7 @@ import {
   periodRange,
   type PeriodKey,
 } from "@/app/components/parties/dashboard/PartyDashboard";
+import QuickActionsCard from "@/app/components/shared/QuickActionsCard";
 import { usePermissions } from "@/lib/hooks/usePermissions";
 import { cn } from "@/lib/utils";
 import type { PermissionCode } from "@/types/rbac";
@@ -665,56 +666,10 @@ export default function CompanyDashboard({
         </section>
 
         {/* Quick actions */}
-        <section
-          className={cn(
-            cardClass,
-            "overflow-hidden lg:col-span-2 xl:col-span-1",
-          )}
-        >
-          {/* Header: same as the Quick Actions card on the module dashboards */}
-          <div className="flex items-center gap-3 border-b border-emerald-200/80 bg-gradient-to-br from-emerald-100 to-white px-5 py-4 dark:border-emerald-900/60 dark:from-emerald-950/40 dark:to-[#11161D]">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-300 text-emerald-950 shadow-[0_0_16px_rgba(110,231,183,0.45)]">
-              <Icon icon="tabler:bolt" className="h-5.5 w-5.5" />
-            </span>
-            <div className="leading-tight">
-              <h3 className="text-base font-bold tracking-tight text-slate-900 dark:text-white">
-                Quick Actions
-              </h3>
-              <p className="text-[11px] text-slate-600 dark:text-emerald-100/70">
-                Shortcuts to common tasks
-              </p>
-            </div>
-          </div>
-          <div className="p-5">
-            {quickActions.length ? (
-              <div className="grid grid-cols-2 gap-3">
-                {quickActions.map((a) => (
-                  <Link
-                    key={a.label}
-                    href={`/${slug}${a.path}`}
-                    className="group flex flex-col items-center justify-center gap-2 rounded-xl border border-slate-200 px-3 py-4 text-center transition hover:-translate-y-0.5 hover:border-emerald-400 hover:bg-emerald-50/50 hover:shadow-sm dark:border-slate-700 dark:hover:bg-emerald-950/20"
-                  >
-                    <span
-                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors bg-emerald-600 text-white`}
-                    >
-                      <Icon
-                        icon={a.icon}
-                        className="h-4.5 w-4.5 text-white transition group-hover:scale-110 dark:text-emerald-400"
-                      />
-                    </span>
-                    <span className="text-[13px] font-semibold text-slate-800 dark:text-slate-200">
-                      {a.label}
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            ) : (
-              <p className="py-10 text-center text-sm text-slate-500">
-                No quick actions for your roles.
-              </p>
-            )}
-          </div>
-        </section>
+        <QuickActionsCard
+          actions={quickActions.map((a) => ({ ...a, href: `/${slug}${a.path}` }))}
+          className="lg:col-span-2 xl:col-span-1"
+        />
       </div>
     </div>
   );

@@ -8,7 +8,9 @@ import { Icon } from "@iconify/react";
 import useSWR from "swr";
 import { toast } from "sonner";
 
+import { KpiCard } from "@/app/components/dashboard/dashboardUi";
 import Breadcrumbs from "@/app/components/layout/shared/breadcrumb/BreadcrumbComp";
+import { KPI_TONE_ORDER } from "@/app/components/shared/kpiTones";
 import { DEFAULT_LEAVE_SETTINGS, describePartDay, formatLeaveDays } from "@/lib/hr/leave-days";
 import { usePermissions } from "@/lib/hooks/usePermissions";
 import { useConfirm } from "@/components/ui/confirm-dialog";
@@ -16,7 +18,7 @@ import type { LeaveOptions, LeaveRequest, LeaveSettings, LeaveSummary } from "@/
 
 import LeaveBalancesTab from "./LeaveBalancesTab";
 import LeaveCalendarTab from "./LeaveCalendarTab";
-import { LeaveStatCards, LeaveTrendCard, LeaveUtilisationCard, type LeaveStat } from "./LeaveDashboard";
+import { LeaveTrendCard, LeaveUtilisationCard } from "./LeaveDashboard";
 import LeaveDecisionDialog, { type LeaveDecision } from "./LeaveDecisionDialog";
 import LeaveRequestDialog from "./LeaveRequestDialog";
 import LeaveRequestsTab, { type RequestFilters } from "./LeaveRequestsTab";
@@ -176,12 +178,11 @@ export default function LeaveManagement() {
     }
   };
 
-  const kpis: LeaveStat[] = [
+  const kpis = [
     {
       label: "Waiting for approval",
       value: summary?.pendingCount,
       icon: "tabler:hourglass",
-      tone: "bg-amber-50 text-amber-600 dark:bg-amber-950/40",
       onClick: () => {
         setTab("requests");
         setFilters({ status: "pending", employeeId: "", typeId: "", search: "" });
@@ -192,7 +193,6 @@ export default function LeaveManagement() {
       label: "Off today",
       value: summary?.offToday.length,
       icon: "tabler:calendar-user",
-      tone: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40",
       onClick: () => setTab("calendar"),
       hint: "See the calendar",
     },
@@ -200,7 +200,6 @@ export default function LeaveManagement() {
       label: "Coming up (30 days)",
       value: summary?.upcoming.length,
       icon: "tabler:calendar-event",
-      tone: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40",
       onClick: () => setTab("calendar"),
       hint: "Approved and waiting",
     },
@@ -208,7 +207,6 @@ export default function LeaveManagement() {
       label: `Days taken in ${year}`,
       value: summary ? formatLeaveDays(summary.daysTakenThisYear) : undefined,
       icon: "tabler:circle-check",
-      tone: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40",
       onClick: () => setTab("balances"),
       hint: "See balances",
     },
@@ -285,7 +283,20 @@ export default function LeaveManagement() {
       </div>
 
       {/* STAT CARDS */}
-      <LeaveStatCards items={kpis} />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {kpis.map((k, index) => (
+          <KpiCard
+            key={k.label}
+            tone={KPI_TONE_ORDER[index]}
+            icon={k.icon}
+            label={k.label}
+            value={String(k.value ?? "—")}
+            onClick={k.onClick}
+            title={k.hint}
+            loading={k.value === undefined}
+          />
+        ))}
+      </div>
 
       {/* CHARTS */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">

@@ -3,13 +3,15 @@
 "use client";
 
 import { useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { Icon } from "@iconify/react";
 import { format, parseISO } from "date-fns";
 import useSWR from "swr";
 import { toast } from "sonner";
 
+import { KpiCard } from "@/app/components/dashboard/dashboardUi";
 import Breadcrumbs from "@/app/components/layout/shared/breadcrumb/BreadcrumbComp";
+import { KPI_TONE_ORDER } from "@/app/components/shared/kpiTones";
 import { Hint } from "@/components/ui/hint";
 import { formatClock } from "@/lib/hr/leave-days";
 import { usePermissions } from "@/lib/hooks/usePermissions";
@@ -61,9 +63,13 @@ export default function AttendanceManagement() {
   const { slug } = useParams<{ slug: string }>();
   const { can, isAdmin } = usePermissions();
 
-  const [tab, setTab] = useState<Tab>("day");
+  // The HR Dashboard links here with ?month=yyyy-MM to open that month.
+  const linkedMonth = useSearchParams().get("month");
+  const startMonth = linkedMonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(linkedMonth) ? linkedMonth : null;
+
+  const [tab, setTab] = useState<Tab>(startMonth ? "month" : "day");
   const [pickedDate, setPickedDate] = useState<string | null>(null);
-  const [pickedMonth, setPickedMonth] = useState<string | null>(null);
+  const [pickedMonth, setPickedMonth] = useState<string | null>(startMonth);
   const [refreshKey, setRefreshKey] = useState(0);
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -229,11 +235,11 @@ export default function AttendanceManagement() {
   const states = (day?.rows ?? []).map((r) => dayState(r.record, r.leave, day?.is_working_day ?? true, date, today));
   const count = (...match: string[]) => (day ? states.filter((s) => match.includes(s)).length : undefined);
   const kpis = [
-    { label: "In", value: count("present", "late", "half_day"), icon: "tabler:user-check", tone: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40" },
-    { label: "Late", value: count("late"), icon: "tabler:clock-exclamation", tone: "bg-amber-50 text-amber-600 dark:bg-amber-950/40" },
-    { label: "Absent", value: count("absent"), icon: "tabler:user-x", tone: "bg-rose-50 text-rose-600 dark:bg-rose-950/40" },
-    { label: "On leave / holiday", value: count("leave", "on_leave", "holiday"), icon: "tabler:beach", tone: "bg-sky-50 text-sky-600 dark:bg-sky-950/40" },
-    { label: "Not marked yet", value: count("unmarked"), icon: "tabler:help-circle", tone: "bg-slate-100 text-slate-600 dark:bg-slate-800" },
+    { label: "In", value: count("present", "late", "half_day"), icon: "tabler:user-check" },
+    { label: "Late", value: count("late"), icon: "tabler:clock-exclamation" },
+    { label: "Absent", value: count("absent"), icon: "tabler:user-x" },
+    { label: "On leave / holiday", value: count("leave", "on_leave", "holiday"), icon: "tabler:beach" },
+    { label: "Not marked yet", value: count("unmarked"), icon: "tabler:help-circle" },
   ];
 
   const monthStart = `${month}-01`;
@@ -293,23 +299,16 @@ export default function AttendanceManagement() {
         <Icon icon="tabler:calendar-stats" className="text-sm text-emerald-700" />
         {date === today ? "Today" : format(parseISO(date), "EEEE d MMMM")} at a glance
       </div>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-        {kpis.map((k) => (
-          <div key={k.label} className={`${cardClass} flex items-center gap-3 p-4`}>
-            <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${k.tone}`}>
-              <Icon icon={k.icon} className="text-2xl" />
-            </span>
-            <span className="min-w-0">
-              <span className="block truncate text-xs font-medium text-slate-500 dark:text-slate-400">{k.label}</span>
-              <span className="block text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-100">
-                {k.value === undefined ? (
-                  <span className="inline-block h-6 w-10 animate-pulse rounded bg-slate-100 align-middle dark:bg-slate-800" />
-                ) : (
-                  k.value
-                )}
-              </span>
-            </span>
-          </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
+        {kpis.map((k, index) => (
+          <KpiCard
+            key={k.label}
+            tone={KPI_TONE_ORDER[index % KPI_TONE_ORDER.length]}
+            icon={k.icon}
+            label={k.label}
+            value={String(k.value ?? "—")}
+            loading={k.value === undefined}
+          />
         ))}
       </div>
 

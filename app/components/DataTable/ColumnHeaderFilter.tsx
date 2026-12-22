@@ -6,7 +6,6 @@ import React from "react";
 import { ColumnConfig, FilterValue } from "@/types/table";
 import { DatePicker } from "@/components/ui/date-picker";
 import { format } from "date-fns";
-import NumericTextInput from "@/components/ui/NumericTextInput";
 
 interface Props {
   column: ColumnConfig;
@@ -86,33 +85,27 @@ export const ColumnHeaderFilter: React.FC<Props> = ({
   /* ---------------------------------------------------------------------- */
 
   if (column.dataType === "number") {
+    // Plain inputs, so a filter can be left empty: NumericTextInput turns empty into 0.
     return (
       <div className="flex flex-col gap-1 w-full min-w-[100px]">
-        <NumericTextInput
-          placeholder="From"
-          value={Number(currentFilter.from) ?? ""}
-          onChange={(value) =>
-            onFilterChange(column.columnKey, {
-              ...currentFilter,
-              type: "number",
-              from: value,
-            })
-          }
-          className="w-full rounded border border-emerald-800/80 bg-emerald-950/60 px-2 py-1 text-[11px] text-emerald-100 placeholder-emerald-400/60 outline-none focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400"
-        />
-
-        <NumericTextInput
-          placeholder="To"
-          value={Number(currentFilter.to) ?? ""}
-          onChange={(value) =>
-            onFilterChange(column.columnKey, {
-              ...currentFilter,
-              type: "number",
-              to: value,
-            })
-          }
-          className="w-full rounded border border-emerald-800/80 bg-emerald-950/60 px-2 py-1 text-[11px] text-emerald-100 placeholder-emerald-400/60 outline-none focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400"
-        />
+        {(["from", "to"] as const).map((end) => (
+          <input
+            key={end}
+            type="number"
+            step="any"
+            placeholder={end === "from" ? "From" : "To"}
+            aria-label={`${column.label} ${end}`}
+            value={currentFilter[end] ?? ""}
+            onChange={(e) =>
+              onFilterChange(column.columnKey, {
+                ...currentFilter,
+                type: "number",
+                [end]: e.target.value === "" ? "" : Number(e.target.value),
+              })
+            }
+            className="w-full rounded border border-emerald-800/80 bg-emerald-950/60 px-2 py-1 text-[11px] text-emerald-100 placeholder-emerald-400/60 outline-none focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400"
+          />
+        ))}
       </div>
     );
   }
@@ -132,7 +125,8 @@ export const ColumnHeaderFilter: React.FC<Props> = ({
             value: e.target.value,
           })
         }
-        className="w-full rounded border border-emerald-800/80 bg-emerald-950/60 px-2 py-1 text-xs text-emerald-100 outline-none focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400"
+        // "!" because the app-wide select style forces a white background.
+        className="w-full rounded border border-emerald-800/80 bg-emerald-950! py-1 pl-2 pr-7 text-xs text-emerald-100 outline-none focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400"
       >
         <option value="" className="bg-emerald-950 text-emerald-100">
           All

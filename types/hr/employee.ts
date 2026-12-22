@@ -25,6 +25,8 @@ export interface Employee {
   employment_type_id?: string;
   job_status?: string;
   hire_date?: string;
+  /** Last day at the company. */
+  termination_date?: string;
   hours_per_week?: number;
   status?: "active" | "inactive" | "terminated";
 

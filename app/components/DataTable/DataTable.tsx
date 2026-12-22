@@ -172,6 +172,9 @@ export function DataTable<T extends object>({
   enableRowSelection = false,
   onSelectionChange,
   rowKey = "id",
+  showStatusToggle = true,
+  filters: pageFilters,
+  onFiltersChange,
 }: DataTableProps<T>) {
   /* ------------------------------------------------------------------------ */
   /* State                                                                    */
@@ -186,11 +189,21 @@ export function DataTable<T extends object>({
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
 
-  const [filters, setFilters] = useState<FilterValue>({});
+  const [ownFilters, setOwnFilters] = useState<FilterValue>({});
+  const filters = pageFilters ?? ownFilters;
+  const setFilters = onFiltersChange ?? setOwnFilters;
 
-  const [debouncedFilters, setDebouncedFilters] = useState<FilterValue>({});
+  const [debouncedFilters, setDebouncedFilters] = useState<FilterValue>(filters);
 
-  const [showFilters, setShowFilters] = useState(false);
+  // Opened with filters already set (e.g. from a link): show them.
+  const [showFilters, setShowFilters] = useState(() => Object.keys(filters).length > 0);
+
+  // The filters changed, here or from the page: start again from page 1.
+  const [lastFilters, setLastFilters] = useState(filters);
+  if (lastFilters !== filters) {
+    setLastFilters(filters);
+    setPage(1);
+  }
 
   const [sortBy, setSortBy] = useState<string | undefined>(undefined);
 
@@ -477,17 +490,14 @@ export function DataTable<T extends object>({
         ...previous,
         [columnKey]: filterData,
       }));
-
-      setPage(1);
     },
-    [],
+    [setFilters],
   );
 
   const handleClearFilters = useCallback(() => {
     setFilters({});
     setDebouncedFilters({});
-    setPage(1);
-  }, []);
+  }, [setFilters]);
 
   const handleStatusChange = useCallback(
     (nextStatus: ListingStatus) => {
@@ -626,6 +636,7 @@ export function DataTable<T extends object>({
         {/* Right: Table Actions */}
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           {/* Active / Inactive */}
+          {showStatusToggle && (
           <div
             className="inline-flex w-fit shrink-0 items-center gap-1 rounded-md border border-emerald-800/70 bg-slate-900/60 p-1"
             role="group"
@@ -675,6 +686,7 @@ export function DataTable<T extends object>({
               Inactive
             </button>
           </div>
+          )}
           <button
             type="button"
             onClick={() => setIsModalOpen(true)}

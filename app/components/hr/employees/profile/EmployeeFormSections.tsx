@@ -8,6 +8,7 @@
 
 import { useRef, useState } from "react";
 import { Icon } from "@iconify/react";
+import { format } from "date-fns";
 
 import type { Employee } from "@/types/hr/employee";
 
@@ -254,6 +255,17 @@ export function BasicInfoSection({
 
 /* ---------------- Employment Details ---------------- */
 
+/**
+ * Terminating someone fills in today as their last day (it can be changed). Making them active
+ * again clears a last day that has passed, so they stop counting as a leaver.
+ */
+function statusChange(status: Employee["status"], endDate: string | undefined): Partial<Employee> {
+  const today = format(new Date(), "yyyy-MM-dd");
+  if (status === "terminated" && !endDate) return { status, termination_date: today };
+  if (status === "active" && endDate && endDate <= today) return { status, termination_date: undefined };
+  return { status };
+}
+
 export function EmploymentSection({
   employee,
   onChange,
@@ -316,8 +328,18 @@ export function EmploymentSection({
             label="Employment Status"
             required
             value={employee.status ?? "active"}
-            onChange={(v) => onChange({ status: (v || "active") as Employee["status"] })}
+            onChange={(v) => onChange(statusChange((v || "active") as Employee["status"], employee.termination_date))}
             options={EMPLOYMENT_STATUS_OPTIONS}
+          />
+        )}
+        {!isNew && (!readonly || employee.termination_date) && (
+          <DateField
+            id="emp-end"
+            label="End Date (last day)"
+            value={employee.termination_date}
+            onChange={(v) => onChange({ termination_date: v || undefined })}
+            readonly={readonly}
+            error={errors.termination_date}
           />
         )}
       </div>
@@ -632,6 +654,9 @@ export function validateGeneral(e: Partial<Employee>): EmployeeErrors {
   if (!e.hire_date) errors.hire_date = "Joining date is required.";
   if (e.date_of_birth && e.hire_date && e.date_of_birth >= e.hire_date) {
     errors.date_of_birth = "Date of birth must be before the joining date.";
+  }
+  if (e.termination_date && e.hire_date && e.termination_date < e.hire_date) {
+    errors.termination_date = "End date can't be before the joining date.";
   }
   if (!e.job_title?.trim()) errors.job_title = "Job title is required.";
   if (!e.department_id) errors.department_id = "Department is required.";

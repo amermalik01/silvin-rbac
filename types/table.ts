@@ -66,6 +66,13 @@ export interface DataTableProps<T> {
 
   onSelectionChange?: (selectedIds: Array<string | number>) => void;
   rowKey?: keyof T | string;
+
+  /** Hide the Active / Inactive switch when the page has its own status filter. */
+  showStatusToggle?: boolean;
+
+  /** Column filters kept by the page, so its cards and links can set them. Pass both, or neither. */
+  filters?: FilterValue;
+  onFiltersChange?: React.Dispatch<React.SetStateAction<FilterValue>>;
 }
 export interface DataTableSelection<T> {
   enabled?: boolean;

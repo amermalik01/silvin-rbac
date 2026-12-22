@@ -2,8 +2,13 @@
 
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { Icon } from "@iconify/react";
+
+import FilterPopover, {
+  filterFieldClass,
+  filterTriggerClass,
+} from "@/app/components/shared/FilterPopover";
 import {
   PROSPECT_PRIORITIES,
   PROSPECT_STATUSES,
@@ -13,173 +18,10 @@ import type {
   ProspectSource,
   ProspectStatus,
 } from "@/lib/validations/prospect.schema";
-import {
-  DATE_PRESETS,
-  formatRangeLabel,
-  rangeForPreset,
-  statusLabel,
-  type DateRange,
-} from "./dashboardUtils";
+import { statusLabel } from "./dashboardUtils";
 
-/* ============================================================
-   POPOVER SHELL (closes on outside click / Escape)
-============================================================ */
-
-function Popover({
-  trigger,
-  children,
-  open,
-  setOpen,
-  align = "right",
-}: {
-  trigger: ReactNode;
-  children: ReactNode;
-  open: boolean;
-  setOpen: (open: boolean) => void;
-  align?: "left" | "right";
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-
-    const onPointer = (event: MouseEvent) => {
-      if (ref.current && !ref.current.contains(event.target as Node)) {
-        setOpen(false);
-      }
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
-
-    document.addEventListener("mousedown", onPointer);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onPointer);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open, setOpen]);
-
-  return (
-    <div ref={ref} className="relative">
-      {trigger}
-      {open && (
-        <div
-          className={`absolute top-full z-40 mt-1.5 rounded-xl border border-slate-200 bg-white p-3 shadow-lg dark:border-slate-700 dark:bg-slate-900 ${
-            align === "right" ? "right-0" : "left-0"
-          }`}
-        >
-          {children}
-        </div>
-      )}
-    </div>
-  );
-}
-
-const triggerClass =
-  "flex h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800";
-
-const fieldClass =
-  "h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-sm text-slate-800 outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200";
-
-/* ============================================================
-   DATE RANGE
-============================================================ */
-
-export function DateRangePicker({
-  value,
-  onChange,
-}: {
-  value: DateRange;
-  onChange: (range: DateRange) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const [customFrom, setCustomFrom] = useState(value.from ?? "");
-  const [customTo, setCustomTo] = useState(value.to ?? "");
-
-  return (
-    <Popover
-      open={open}
-      setOpen={setOpen}
-      trigger={
-        <button
-          type="button"
-          onClick={() => {
-            setCustomFrom(value.from ?? "");
-            setCustomTo(value.to ?? "");
-            setOpen(!open);
-          }}
-          className={triggerClass}
-        >
-          <Icon icon="tabler:calendar" className="text-lg text-slate-600" />
-          <span className="whitespace-nowrap tabular-nums">
-            {formatRangeLabel(value)}
-          </span>
-          <Icon icon="tabler:chevron-down" className="text-slate-500" />
-        </button>
-      }
-    >
-      <div className="flex w-72 flex-col gap-3">
-        <div className="grid grid-cols-2 gap-1">
-          {DATE_PRESETS.map((preset) => (
-            <button
-              key={preset.value}
-              type="button"
-              onClick={() => {
-                onChange(rangeForPreset(preset.value));
-                setOpen(false);
-              }}
-              className={`rounded-md px-2 py-1.5 text-left text-sm ${
-                value.preset === preset.value
-                  ? "bg-emerald-50 font-semibold text-emerald-800"
-                  : "text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800"
-              }`}
-            >
-              {preset.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="border-t border-slate-100 pt-3 dark:border-slate-800">
-          <p className="mb-1.5 text-xs font-semibold text-slate-600">
-            Custom range
-          </p>
-          <div className="grid grid-cols-2 gap-2">
-            <input
-              type="date"
-              value={customFrom}
-              max={customTo || undefined}
-              onChange={(event) => setCustomFrom(event.target.value)}
-              className={fieldClass}
-            />
-            <input
-              type="date"
-              value={customTo}
-              min={customFrom || undefined}
-              onChange={(event) => setCustomTo(event.target.value)}
-              className={fieldClass}
-            />
-          </div>
-          <button
-            type="button"
-            disabled={!customFrom && !customTo}
-            onClick={() => {
-              onChange({
-                preset: "custom",
-                from: customFrom || null,
-                to: customTo || null,
-              });
-              setOpen(false);
-            }}
-            className="mt-2 h-8 w-full rounded-md bg-emerald-800 text-sm font-semibold text-white hover:bg-emerald-900 disabled:opacity-50"
-          >
-            Apply
-          </button>
-        </div>
-      </div>
-    </Popover>
-  );
-}
+/* The date filter is shared by every dashboard. */
+export { default as DateRangePicker } from "@/app/components/shared/DateRangeFilter";
 
 /* ============================================================
    FILTER MENU
@@ -221,14 +63,14 @@ export function FilterMenu({
   const statuses = PROSPECT_STATUSES.filter((status) => status !== "Converted");
 
   return (
-    <Popover
+    <FilterPopover
       open={open}
       setOpen={setOpen}
       trigger={
         <button
           type="button"
           onClick={() => setOpen(!open)}
-          className={triggerClass}
+          className={filterTriggerClass}
         >
           <Icon icon="tabler:filter" className="text-lg text-slate-600" />
           Filter
@@ -251,7 +93,7 @@ export function FilterMenu({
                 status: (event.target.value || null) as ProspectStatus | null,
               })
             }
-            className={fieldClass}
+            className={filterFieldClass}
           >
             <option value="">All statuses</option>
             {statuses.map((status) => (
@@ -272,7 +114,7 @@ export function FilterMenu({
                 priority: (event.target.value || null) as ProspectPriority | null,
               })
             }
-            className={fieldClass}
+            className={filterFieldClass}
           >
             <option value="">All priorities</option>
             {PROSPECT_PRIORITIES.map((priority) => (
@@ -293,7 +135,7 @@ export function FilterMenu({
                 source: (event.target.value || null) as ProspectSource | null,
               })
             }
-            className={fieldClass}
+            className={filterFieldClass}
           >
             <option value="">All sources</option>
             {sources.map((source) => (
@@ -322,6 +164,6 @@ export function FilterMenu({
           </button>
         </div>
       </div>
-    </Popover>
+    </FilterPopover>
   );
 }

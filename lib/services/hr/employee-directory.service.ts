@@ -1,15 +1,16 @@
 // lib/services/hr/employee-directory.service.ts
 // Data for the Employees page: the filtered, paged table and the summary around it
-// (stats, filter choices, new joiners). Always limited to the signed-in user's HR scope.
+// (stats and filter choices). Always limited to the signed-in user's HR scope.
 
 import { runQuery } from "@/lib/db";
 import type { AuthContext } from "@/lib/auth/authorize";
+import { EMPLOYEE_COLUMNS } from "@/types/hr/employee-directory";
 import type {
+  EmployeeColumnKey,
   EmployeeDirectoryPage,
   EmployeeDirectoryQuery,
   EmployeeDirectoryRow,
   EmployeeDirectorySummary,
-  EmployeeNewJoiner,
 } from "@/types/hr/employee-directory";
 
 import { EMPLOYEE_NAME, resolveScope, scopeCondition } from "./hr-scope";
@@ -24,10 +25,21 @@ const ON_LEAVE_TODAY = `EXISTS (
 
 const STARTED = `COALESCE(e.hire_date, e.created_at::date)`;
 
-const SORT_SQL: Record<EmployeeDirectoryQuery["sort"], string> = {
-  code: "e.employee_code",
+const JOB_TITLE = `COALESCE(NULLIF(e.job_title, ''), des.name)`;
+const MANAGER_NAME = `NULLIF(COALESCE(NULLIF(m.display_name, ''), CONCAT_WS(' ', m.first_name, m.last_name)), '')`;
+
+/** What each table column sorts and filters by. */
+const COLUMN_SQL: Record<EmployeeColumnKey, string> = {
+  employee_code: "e.employee_code",
   name: EMPLOYEE_NAME,
+  job_title: JOB_TITLE,
+  department_name: "d.name",
+  city: "e.city",
+  manager_name: MANAGER_NAME,
+  job_status: "e.job_status",
   start_date: STARTED,
+  end_date: "e.termination_date",
+  status: "COALESCE(e.status, 'inactive')",
 };
 
 export class EmployeeDirectoryService {
@@ -52,14 +64,24 @@ export class EmployeeDirectoryService {
         `%${q.search}%`,
       );
     }
-    if (q.departmentId) add((n) => `e.department_id = $${n}`, q.departmentId);
-    if (q.city) add((n) => `e.city = $${n}`, q.city);
-    if (q.jobStatus) add((n) => `e.job_status = $${n}`, q.jobStatus);
+    const addStatus = (status: string) => {
+      if (status === "on_leave") where.push(`e.status = 'active' AND ${ON_LEAVE_TODAY}`);
+      else add((n) => `${COLUMN_SQL.status} = $${n}`, status);
+    };
 
-    if (q.status === "on_leave") {
-      where.push(`e.status = 'active' AND ${ON_LEAVE_TODAY}`);
-    } else if (q.status) {
-      add((n) => `e.status = $${n}`, q.status);
+    // The table's own column filters.
+    for (const key of EMPLOYEE_COLUMNS) {
+      const filter = q.columns[key];
+      if (!filter) continue;
+
+      if (key === "start_date" || key === "end_date") {
+        if (filter.from) add((n) => `${COLUMN_SQL[key]} >= $${n}::date`, filter.from);
+        if (filter.to) add((n) => `${COLUMN_SQL[key]} <= $${n}::date`, filter.to);
+      } else if (filter.value) {
+        if (key === "status") addStatus(filter.value);
+        else if (key === "job_status") add((n) => `e.job_status = $${n}`, filter.value);
+        else add((n) => `${COLUMN_SQL[key]} ILIKE $${n}`, `%${filter.value}%`);
+      }
     }
 
     const from = `
@@ -80,17 +102,18 @@ export class EmployeeDirectoryService {
           e.id,
           e.employee_code,
           ${EMPLOYEE_NAME} AS name,
-          COALESCE(NULLIF(e.job_title, ''), des.name) AS job_title,
+          ${JOB_TITLE} AS job_title,
           e.department_id,
           d.name AS department_name,
           NULLIF(e.city, '') AS city,
-          NULLIF(COALESCE(NULLIF(m.display_name, ''), CONCAT_WS(' ', m.first_name, m.last_name)), '') AS manager_name,
+          ${MANAGER_NAME} AS manager_name,
           NULLIF(e.job_status, '') AS job_status,
           to_char(${STARTED}, 'YYYY-MM-DD') AS start_date,
+          to_char(e.termination_date, 'YYYY-MM-DD') AS end_date,
           COALESCE(e.status, 'inactive') AS status,
           (e.status = 'active' AND ${ON_LEAVE_TODAY}) AS on_leave_today
         ${from}
-        ORDER BY ${SORT_SQL[q.sort]} ${dir} NULLS LAST, e.employee_code ASC
+        ORDER BY ${COLUMN_SQL[q.sort]} ${dir} NULLS LAST, e.employee_code ASC
         LIMIT ${q.pageSize} OFFSET ${offset}
         `,
         params,
@@ -121,7 +144,7 @@ export class EmployeeDirectoryService {
     const base = [ctx.companyId, ...cond.params];
     const visible = `e.company_id = $1 AND ${cond.sql}`;
 
-    const [stats, departments, cities, jobStatuses, joiners] = await Promise.all([
+    const [stats, departments, cities, jobStatuses] = await Promise.all([
       runQuery<{ total: number; active: number; on_leave: number; at_year_start: number; departments: number }>(
         `
         SELECT
@@ -138,7 +161,7 @@ export class EmployeeDirectoryService {
         `,
         base,
       ),
-      // Filter choices: every active department for the whole company; only their own otherwise.
+      // Choices: every active department for the whole company; only their own otherwise.
       scope.kind === "company"
         ? runQuery<{ id: string; name: string }>(
             `SELECT id, name FROM hr_departments WHERE company_id = $1 AND status = 'active' ORDER BY name`,
@@ -164,25 +187,9 @@ export class EmployeeDirectoryService {
         `,
         base,
       ),
-      // New joiners: started in the last three months.
-      runQuery<EmployeeNewJoiner>(
-        `
-        SELECT e.id, ${EMPLOYEE_NAME} AS name,
-               COALESCE(NULLIF(e.job_title, ''), des.name) AS job_title,
-               to_char(${STARTED}, 'YYYY-MM-DD') AS start_date
-        FROM employees e
-        LEFT JOIN hr_designations des ON des.id = e.designation_id
-        WHERE ${visible} AND e.status = 'active'
-          AND ${STARTED} BETWEEN (CURRENT_DATE - INTERVAL '3 months')::date AND CURRENT_DATE
-        ORDER BY ${STARTED} DESC, e.created_at DESC
-        LIMIT 5
-        `,
-        base,
-      ),
     ]);
 
     const s = stats.rows[0];
-    const company = scope.kind === "company";
 
     return {
       scope: scope.kind,
@@ -192,14 +199,13 @@ export class EmployeeDirectoryService {
         active: s.active,
         onLeaveToday: s.on_leave,
         // The whole company sees every active department; others see the departments their people are in.
-        departments: company ? departments.rows.length : s.departments,
+        departments: scope.kind === "company" ? departments.rows.length : s.departments,
       },
       options: {
         departments: departments.rows,
         cities: cities.rows.map((r) => r.city),
         jobStatuses: jobStatuses.rows.map((r) => r.job_status),
       },
-      newJoiners: joiners.rows,
     };
   }
 }

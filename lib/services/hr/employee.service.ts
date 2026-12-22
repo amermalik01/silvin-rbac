@@ -56,7 +56,8 @@ export class EmployeeService {
         attendance_tracking = COALESCE($7, attendance_tracking),
         leave_eligible = COALESCE($8, leave_eligible),
         payroll_enabled = COALESCE($9, payroll_enabled),
-        photo_url = CASE WHEN $10::boolean THEN NULL ELSE photo_url END
+        photo_url = CASE WHEN $10::boolean THEN NULL ELSE photo_url END,
+        termination_date = $11
       WHERE id = $1 AND company_id = $2
       RETURNING *
       `,
@@ -71,6 +72,7 @@ export class EmployeeService {
         emp.leave_eligible ?? null,
         emp.payroll_enabled ?? null,
         emp.photo_url === "",
+        emp.termination_date || null,
       ],
     );
     return result.rows[0];
