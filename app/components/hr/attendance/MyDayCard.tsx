@@ -3,7 +3,6 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
 import { Icon } from "@iconify/react";
 
 import { formatClock, timeToMinutes } from "@/lib/hr/leave-days";
@@ -11,6 +10,7 @@ import type { AttendanceOptions, MyAttendanceDay } from "@/types/hr/attendance";
 
 import { cardClass, primaryButtonClass } from "../leaves/leaveUi";
 import { STATE_STYLES, duration, leaveLabel } from "./attendanceUi";
+import { useServerMinutes } from "./useServerMinutes";
 
 export default function MyDayCard({
   me,
@@ -24,16 +24,7 @@ export default function MyDayCard({
   clocking: boolean;
 }) {
   const r = me.record;
-  // Server "now" when the page loaded, moved on by the browser clock so the timer ticks.
-  const [loadedAt] = useState(() => Date.now());
-  const [tick, setTick] = useState(() => Date.now());
-
-  useEffect(() => {
-    const id = window.setInterval(() => setTick(Date.now()), 30_000);
-    return () => window.clearInterval(id);
-  }, []);
-
-  const nowMinutes = timeToMinutes(options.now) + Math.floor((tick - loadedAt) / 60_000);
+  const nowMinutes = useServerMinutes(options.now);
   const sinceIn = r?.check_in && !r.check_out ? Math.max(0, nowMinutes - timeToMinutes(r.check_in)) : 0;
   const first = me.name.split(/\s+/)[0];
 

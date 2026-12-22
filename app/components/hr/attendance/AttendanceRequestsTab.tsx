@@ -163,7 +163,7 @@ export default function AttendanceRequestsTab({ rows, loading, error, canApprove
             {o.label}
           </button>
         ))}
-        <span className="ml-auto text-xs text-slate-500">People send these from My Profile when a day looks wrong.</span>
+        <span className="ml-auto text-xs text-slate-500">People send these from My Attendance when a day looks wrong.</span>
       </div>
 
       {error ? (
@@ -178,7 +178,7 @@ export default function AttendanceRequestsTab({ rows, loading, error, canApprove
         <div className="flex flex-col items-center gap-2 py-12 text-center">
           <Icon icon="tabler:mood-smile" className="text-4xl text-emerald-600" />
           <p className="text-sm text-slate-500">
-            {show === "pending" ? "No change requests waiting. All caught up." : "Nobody has asked for a change yet."}
+            {show === "pending" ? "No corrections waiting. All caught up." : "Nobody has asked for a correction yet."}
           </p>
         </div>
       ) : (

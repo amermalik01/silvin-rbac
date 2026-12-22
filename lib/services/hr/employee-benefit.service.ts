@@ -6,7 +6,7 @@ import type { PoolClient } from "pg";
 
 import { runQuery } from "@/lib/db";
 import type { EmployeeBenefitData } from "@/lib/validations/hr/employee-benefit.schema";
-import type { EmployeeBenefit, EmployeeBenefitNote } from "@/types/hr/employee-profile";
+import type { EmployeeBenefit, EmployeeBenefitNote, MyBenefits } from "@/types/hr/employee-profile";
 
 const BENEFIT_COLUMNS = `
   b.id, b.benefit_type, b.name, b.details,
@@ -44,6 +44,27 @@ export class EmployeeBenefitService {
       [companyId, employeeId],
     );
     return result.rows;
+  }
+
+  /** The signed-in person's own benefits; empty when their login has no employee record. */
+  static async mine(self: { userId: string; companyId: string }): Promise<MyBenefits> {
+    const result = await runQuery<{ employee_id: string | null; working_days: number; email: string | null }>(
+      `
+      SELECT u.employee_id, COALESCE(cardinality(s.working_days), 5) AS working_days, NULLIF(TRIM(c.email), '') AS email
+      FROM users u
+      JOIN companies c ON c.id = u.company_id
+      LEFT JOIN hr_leave_settings s ON s.company_id = u.company_id
+      WHERE u.id = $1 AND u.company_id = $2
+      `,
+      [self.userId, self.companyId],
+    );
+    const me = result.rows[0];
+
+    return {
+      benefits: me?.employee_id ? await this.list(self.companyId, me.employee_id) : [],
+      working_days_per_week: me?.working_days ?? 5,
+      contact_email: me?.email ?? null,
+    };
   }
 
   /** Adds benefits; pass a transaction client to add them with a new employee. */

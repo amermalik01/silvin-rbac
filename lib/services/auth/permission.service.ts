@@ -106,6 +106,23 @@ export class PermissionService {
     return access;
   }
 
+  /** Whether the login is linked to an employee record. Not cached, so linking shows up straight away. */
+  static async isEmployee(userId: string, companyId: string): Promise<boolean> {
+    const result = await runQuery<{ linked: boolean }>(
+      `
+      SELECT EXISTS (
+        SELECT 1
+        FROM users u
+        INNER JOIN employees e ON e.id = u.employee_id AND e.company_id = u.company_id
+        WHERE u.id = $1 AND u.company_id = $2
+      ) AS linked
+      `,
+      [userId, companyId],
+    );
+
+    return result.rows[0]?.linked ?? false;
+  }
+
   private static async loadUserAccess(
     userId: string,
     companyId: string,

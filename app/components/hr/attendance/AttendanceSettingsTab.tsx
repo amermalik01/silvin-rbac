@@ -1,4 +1,5 @@
-// app/components/hr/attendance/AttendanceSettingsDialog.tsx
+// app/components/hr/attendance/AttendanceSettingsTab.tsx
+// When someone counts as late, which clock to use, and who can check themselves in from where.
 
 "use client";
 
@@ -6,12 +7,11 @@ import { useState } from "react";
 import { Icon } from "@iconify/react";
 import { toast } from "sonner";
 
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { WEEKDAYS, formatClock } from "@/lib/hr/leave-days";
-import type { AttendanceSettings } from "@/types/hr/attendance";
+import type { ApprovedNetwork, AttendanceNetwork, AttendanceSettings } from "@/types/hr/attendance";
 import type { LeaveSettings } from "@/types/hr/leave";
 
-import { primaryButtonClass, secondaryButtonClass, selectClass, sendJson } from "../leaves/leaveUi";
+import { inputClass, primaryButtonClass, selectClass, sendJson } from "../leaves/leaveUi";
 import { duration } from "./attendanceUi";
 
 const GRACE = [0, 5, 10, 15, 20, 30, 45, 60];
@@ -25,14 +25,16 @@ function zoneList(current: string): string[] {
 type Props = {
   settings: AttendanceSettings;
   workHours: LeaveSettings;
-  onClose: () => void;
+  /** The network HR is on now, offered as a quick choice. */
+  network: AttendanceNetwork;
   onSaved: () => void;
 };
 
-export default function AttendanceSettingsDialog({ settings, workHours, onClose, onSaved }: Props) {
+export default function AttendanceSettingsTab({ settings, workHours, network, onSaved }: Props) {
   const [grace, setGrace] = useState(settings.late_after_minutes);
   const [zone, setZone] = useState(settings.time_zone);
   const [selfCheckIn, setSelfCheckIn] = useState(settings.allow_self_check_in);
+  const [networks, setNetworks] = useState<ApprovedNetwork[]>(settings.approved_networks);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -42,6 +44,9 @@ export default function AttendanceSettingsDialog({ settings, workHours, onClose,
     .map((d) => d.short)
     .join(", ");
 
+  const setNetwork = (index: number, change: Partial<ApprovedNetwork>) =>
+    setNetworks((list) => list.map((n, i) => (i === index ? { ...n, ...change } : n)));
+
   const save = async () => {
     setError("");
     setSaving(true);
@@ -50,10 +55,10 @@ export default function AttendanceSettingsDialog({ settings, workHours, onClose,
         late_after_minutes: grace,
         time_zone: zone,
         allow_self_check_in: selfCheckIn,
+        approved_networks: networks,
       });
       toast.success("Attendance settings saved");
       onSaved();
-      onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save the settings");
     } finally {
@@ -62,19 +67,15 @@ export default function AttendanceSettingsDialog({ settings, workHours, onClose,
   };
 
   return (
-    <Dialog open onOpenChange={(next) => !next && !saving && onClose()}>
-      <DialogContent className="max-h-[92vh] max-w-lg gap-0 overflow-y-auto p-0">
-        <div className="border-b border-slate-100 px-6 py-4 dark:border-slate-800">
-          <DialogTitle className="flex items-center gap-2 text-lg font-bold text-slate-900 dark:text-slate-100">
-            <Icon icon="tabler:settings" className="text-2xl text-emerald-700" />
-            Attendance settings
-          </DialogTitle>
-          <DialogDescription className="mt-0.5 text-xs text-slate-500">
-            When someone counts as late, which clock to use, and whether people can check themselves in.
-          </DialogDescription>
-        </div>
-
-        <div className="space-y-5 px-6 py-5">
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save();
+      }}
+      className="p-4"
+    >
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+        <div className="space-y-5">
           <div className="flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900">
             <Icon icon="tabler:clock-hour-9" className="mt-0.5 shrink-0 text-lg text-emerald-700" />
             <div>
@@ -125,7 +126,9 @@ export default function AttendanceSettingsDialog({ settings, workHours, onClose,
               )}
             </span>
           </label>
+        </div>
 
+        <div className="space-y-5">
           <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 px-3 py-3 dark:border-slate-700">
             <input
               type="checkbox"
@@ -144,19 +147,73 @@ export default function AttendanceSettingsDialog({ settings, workHours, onClose,
             </span>
           </label>
 
-          {error && <p className="text-sm text-rose-600">{error}</p>}
-        </div>
+          {selfCheckIn && (
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-semibold text-slate-900 dark:text-slate-100">Approved networks</legend>
+              <p className="text-xs text-slate-500">
+                {networks.length === 0
+                  ? "People can check in from anywhere. Add your office network to allow it only from there."
+                  : "People can check in and out only from these networks."}
+              </p>
 
-        <div className="flex justify-end gap-2 border-t border-slate-100 px-6 py-4 dark:border-slate-800">
-          <button type="button" onClick={onClose} disabled={saving} className={secondaryButtonClass}>
-            Cancel
-          </button>
-          <button type="button" onClick={() => void save()} disabled={saving} className={primaryButtonClass}>
-            <Icon icon={saving ? "tabler:loader-2" : "tabler:check"} className={saving ? "animate-spin" : ""} />
-            Save
-          </button>
+              {networks.map((n, i) => (
+                <div key={i} className="flex items-center gap-2">
+                  <input
+                    value={n.name}
+                    onChange={(e) => setNetwork(i, { name: e.target.value })}
+                    placeholder="UK Office"
+                    aria-label="Network name"
+                    maxLength={60}
+                    className={inputClass}
+                  />
+                  <input
+                    value={n.address}
+                    onChange={(e) => setNetwork(i, { address: e.target.value })}
+                    placeholder="203.0.113.10"
+                    aria-label="IP address or range"
+                    className={inputClass}
+                  />
+                  <button
+                    type="button"
+                    aria-label={`Take ${n.name || "this network"} off the list`}
+                    onClick={() => setNetworks((list) => list.filter((_, x) => x !== i))}
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  >
+                    <Icon icon="tabler:x" />
+                  </button>
+                </div>
+              ))}
+
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setNetworks((list) => [...list, { name: "", address: "" }])}
+                  className="font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
+                >
+                  + Add a network
+                </button>
+                {network.ip && !networks.some((n) => n.address === network.ip) && (
+                  <button
+                    type="button"
+                    onClick={() => setNetworks((list) => [...list, { name: "", address: network.ip ?? "" }])}
+                    className="font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
+                  >
+                    + Add the network I&apos;m on ({network.ip})
+                  </button>
+                )}
+              </div>
+            </fieldset>
+          )}
         </div>
-      </DialogContent>
-    </Dialog>
+      </div>
+
+      <div className="mt-5 flex flex-wrap items-center justify-end gap-3 border-t border-slate-100 pt-4 dark:border-slate-800">
+        {error && <p className="text-sm text-rose-600">{error}</p>}
+        <button type="submit" disabled={saving} className={primaryButtonClass}>
+          <Icon icon={saving ? "tabler:loader-2" : "tabler:check"} className={saving ? "animate-spin" : ""} />
+          Save settings
+        </button>
+      </div>
+    </form>
   );
 }

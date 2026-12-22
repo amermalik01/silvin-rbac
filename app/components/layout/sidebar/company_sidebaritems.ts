@@ -15,6 +15,8 @@ export interface ChildItem {
   badge?: boolean;
   badgeType?: string;
   isPro?: boolean;
+  /** Only for logins linked to an employee record. */
+  employeesOnly?: boolean;
 }
 
 export interface MenuItem {
@@ -46,6 +48,36 @@ export const getCompanySidebarItems = (slug: string): MenuItem[] => [
         id: "Dashboard",
         url: `/${slug}/dashboard`,
         isPro: false,
+      },
+
+      // Everyone's own records; no permission needed, just a login linked to an employee.
+      {
+        id: "Employee Portal",
+        employeesOnly: true,
+        name: "Employee Portal",
+        icon: "tabler:user-square-rounded",
+        children: [
+          {
+            id: "My Attendance",
+            name: "My Attendance",
+            url: `/${slug}/portal/attendance`,
+          },
+          {
+            id: "My Leave",
+            name: "My Leave",
+            url: `/${slug}/portal/leave`,
+          },
+          {
+            id: "My Benefits",
+            name: "My Benefits",
+            url: `/${slug}/portal/benefits`,
+          },
+          {
+            id: "My Profile",
+            name: "My Profile",
+            url: `/${slug}/profile`,
+          },
+        ],
       },
 
       {

@@ -9,13 +9,13 @@ import { getCompanySidebarItems, type MenuItem } from "./company_sidebaritems";
 import { filterMenu } from "./filterMenu";
 
 export function useAllowedMenu(slug: string | null | undefined): MenuItem[] {
-  const { canOpen } = usePermissions();
+  const { canOpen, isEmployee } = usePermissions();
 
   return useMemo(
     () =>
       slug
-        ? filterMenu(getCompanySidebarItems(slug), (url) => canOpen(url, slug))
+        ? filterMenu(getCompanySidebarItems(slug), { allowed: (url) => canOpen(url, slug), isEmployee })
         : [],
-    [slug, canOpen],
+    [slug, canOpen, isEmployee],
   );
 }

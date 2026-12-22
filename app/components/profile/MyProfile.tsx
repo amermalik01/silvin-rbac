@@ -10,13 +10,15 @@ import { useParams } from "next/navigation";
 import { Icon } from "@iconify/react";
 import { format, parseISO } from "date-fns";
 import useSWR from "swr";
-import { toast } from "sonner";
 
 import Breadcrumbs from "@/app/components/layout/shared/breadcrumb/BreadcrumbComp";
-import MyDayDialog, { describeRequest } from "@/app/components/profile/MyDayDialog";
-import AttachmentLinks from "@/app/components/shared/AttachmentLinks";
+import ChangeRequestList from "@/app/components/portal/attendance/ChangeRequestList";
+import MonthGrid from "@/app/components/portal/attendance/MonthGrid";
+import LeaveProofDialog from "@/app/components/portal/leave/LeaveProofDialog";
+import { useMyRecordActions } from "@/app/components/portal/useMyRecordActions";
+import MyDayDialog from "@/app/components/profile/MyDayDialog";
 import MyDayCard from "@/app/components/hr/attendance/MyDayCard";
-import { STATE_STYLES, dayState, duration, shiftMonth } from "@/app/components/hr/attendance/attendanceUi";
+import { STATE_STYLES, monthDays, shiftMonth } from "@/app/components/hr/attendance/attendanceUi";
 import LeaveRequestDialog from "@/app/components/hr/leaves/LeaveRequestDialog";
 import {
   COLOR_STYLES,
@@ -27,21 +29,11 @@ import {
   initials,
   leaveDetail,
   primaryButtonClass,
-  sendJson,
 } from "@/app/components/hr/leaves/leaveUi";
-import { useConfirm } from "@/components/ui/confirm-dialog";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { DEFAULT_LEAVE_SETTINGS, formatClock, formatLeaveDays, isWorkingDay } from "@/lib/hr/leave-days";
-import type {
-  AttendanceChangeRequest,
-  AttendanceMonth,
-  AttendanceOptions,
-  AttendanceRecord,
-} from "@/types/hr/attendance";
+import { DEFAULT_LEAVE_SETTINGS, formatLeaveDays } from "@/lib/hr/leave-days";
+import type { AttendanceChangeRequest, MyAttendance } from "@/types/hr/attendance";
 import type { LeaveOptions, LeaveRequest, LeaveSummary } from "@/types/hr/leave";
 import type { MyProfile as MyProfileData } from "@/types/profile";
-
-type MyAttendance = { options: AttendanceOptions; month: AttendanceMonth };
 
 function Detail({ icon, label, value }: { icon: string; label: string; value: string | null | undefined }) {
   return (
@@ -74,18 +66,17 @@ const ADMIN_LINKS = [
 
 export default function MyProfile() {
   const { slug } = useParams<{ slug: string }>();
-  const confirm = useConfirm();
   const year = new Date().getFullYear();
 
   const [refreshKey, setRefreshKey] = useState(0);
   const [pickedMonth, setPickedMonth] = useState<string | null>(null);
-  const [clocking, setClocking] = useState(false);
   const [requestOpen, setRequestOpen] = useState(false);
   const [editing, setEditing] = useState<LeaveRequest | null>(null);
   const [proofFor, setProofFor] = useState<LeaveRequest | null>(null);
   const [dayOpen, setDayOpen] = useState<string | null>(null);
 
   const refresh = () => setRefreshKey((k) => k + 1);
+  const { clock, clocking, withdrawLeave, withdrawChange } = useMyRecordActions(refresh);
 
   const { data: profile, error: profileError } = useSWR<MyProfileData, Error>("/api/me", fetchData<MyProfileData>);
   const hasEmployee = Boolean(profile?.employee);
@@ -119,59 +110,6 @@ export default function MyProfile() {
   const settings = leaveOptions?.settings ?? DEFAULT_LEAVE_SETTINGS;
   const balances = summary?.balances[0]?.balances ?? [];
 
-  const clock = async (action: "in" | "out") => {
-    setClocking(true);
-    try {
-      const record = await sendJson<AttendanceRecord>("/api/me/attendance/clock", "POST", { action });
-      toast.success(
-        action === "in"
-          ? `Checked in at ${formatClock(record.check_in ?? "00:00")}`
-          : `Checked out at ${formatClock(record.check_out ?? "00:00")} · worked ${duration(record.worked_minutes)}`,
-      );
-      refresh();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not record your time");
-    } finally {
-      setClocking(false);
-    }
-  };
-
-  const withdrawChange = async (q: AttendanceChangeRequest) => {
-    const ok = await confirm({
-      title: `Withdraw ${q.request_no}?`,
-      description: `Your request to change ${format(parseISO(q.attendance_date), "EEE d MMM")}. It stays in your list as cancelled.`,
-      confirmLabel: "Withdraw",
-      tone: "danger",
-    });
-    if (!ok) return;
-
-    try {
-      await sendJson(`/api/me/attendance/requests/${q.id}/withdraw`, "POST");
-      toast.success(`${q.request_no} withdrawn`);
-      refresh();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not withdraw the request");
-    }
-  };
-
-  const withdraw = async (row: LeaveRequest) => {
-    const ok = await confirm({
-      title: `Withdraw ${row.leave_no}?`,
-      description: `${row.leave_type_name}, ${formatLeaveRange(row.start_date, row.end_date)}. It stays in your list as cancelled.`,
-      confirmLabel: "Withdraw",
-      tone: "danger",
-    });
-    if (!ok) return;
-
-    try {
-      await sendJson(`/api/me/leaves/${row.id}/withdraw`, "POST");
-      toast.success(`${row.leave_no} withdrawn`);
-      refresh();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not withdraw the request");
-    }
-  };
-
   if (profileError) {
     return (
       <div className={`${cardClass} p-6 text-center text-sm text-rose-600`}>{profileError.message}</div>
@@ -196,16 +134,7 @@ export default function MyProfile() {
   const month = attendance?.month;
   const monthKey = month?.month ?? options?.today.slice(0, 7) ?? format(new Date(), "yyyy-MM");
   const today = options?.today ?? format(new Date(), "yyyy-MM-dd");
-  const [my, mm] = monthKey.split("-").map(Number);
-  const daysInMonth = new Date(Date.UTC(my, mm, 0)).getUTCDate();
-  const firstWeekday = (new Date(Date.UTC(my, mm - 1, 1)).getUTCDay() + 6) % 7; // Monday first
-  const days = Array.from({ length: daysInMonth }, (_, i) => `${monthKey}-${String(i + 1).padStart(2, "0")}`);
-  const workHours = options?.workHours ?? settings;
-  const states = days.map((d) => {
-    const cell = month?.cells.find((c) => c.date === d) ?? null;
-    const leave = month?.leaves.find((l) => l.date === d) ?? null;
-    return { date: d, cell, state: dayState(cell, leave, isWorkingDay(d, workHours), d, today) };
-  });
+  const states = month ? monthDays(month, options?.workHours ?? settings, today) : [];
   const tally = (...match: string[]) => states.filter((s) => match.includes(s.state)).length;
 
   return (
@@ -282,7 +211,7 @@ export default function MyProfile() {
           {/* TODAY */}
           {options?.me ? (
             options.settings.allow_self_check_in ? (
-              <MyDayCard me={options.me} options={options} onClock={(a) => void clock(a)} clocking={clocking} />
+              <MyDayCard key={options.now} me={options.me} options={options} onClock={(a) => void clock(a)} clocking={clocking} />
             ) : (
               <section className={`${cardClass} flex items-center gap-3 p-4 text-sm text-slate-600 dark:text-slate-300`}>
                 <Icon icon="tabler:fingerprint-off" className="shrink-0 text-2xl text-slate-400" />
@@ -392,7 +321,7 @@ export default function MyProfile() {
                               </button>
                               <button
                                 type="button"
-                                onClick={() => void withdraw(r)}
+                                onClick={() => void withdrawLeave(r)}
                                 className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40"
                               >
                                 <Icon icon="tabler:arrow-back-up" />
@@ -479,41 +408,12 @@ export default function MyProfile() {
               ))}
             </div>
 
-            <div className="grid grid-cols-7 gap-1 text-center">
-              {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
-                <div key={d} className="pb-1 text-[11px] font-semibold uppercase text-slate-400">
-                  {d}
-                </div>
-              ))}
-              {Array.from({ length: firstWeekday }, (_, i) => (
-                <div key={`gap-${i}`} />
-              ))}
-              {states.map(({ date, cell, state }) => {
-                const style = STATE_STYLES[state];
-                const filled = !["unmarked", "day_off", "upcoming"].includes(state);
-                const pendingDay = myRequests?.some((q) => q.attendance_date === date && q.status === "pending");
-                return (
-                  <button
-                    type="button"
-                    key={date}
-                    disabled={date > today}
-                    onClick={() => setDayOpen(date)}
-                    title={`${format(parseISO(date), "EEE d MMM")}: ${style.label}${
-                      cell?.check_in ? ` · ${formatClock(cell.check_in)}${cell.check_out ? `–${formatClock(cell.check_out)}` : ""}` : ""
-                    }`}
-                    className={`relative flex h-11 flex-col items-center justify-center rounded-md text-xs transition hover:brightness-95 hover:ring-2 hover:ring-emerald-400 disabled:cursor-default disabled:hover:ring-0 ${
-                      filled ? style.cell : state === "day_off" ? "bg-slate-50 text-slate-300 dark:bg-slate-900 dark:text-slate-600" : "bg-slate-100 text-slate-500 dark:bg-slate-800"
-                    } ${date === today ? "ring-2 ring-emerald-700 ring-offset-1 dark:ring-offset-[#11161D]" : ""}`}
-                  >
-                    <span className="font-semibold tabular-nums">{Number(date.slice(8))}</span>
-                    {filled && <span className="text-[9px] leading-none opacity-90">{style.short}</span>}
-                    {pendingDay && (
-                      <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-amber-500 ring-1 ring-white" title="Change requested" />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+            <MonthGrid
+              days={states}
+              today={today}
+              pendingDates={(myRequests ?? []).filter((q) => q.status === "pending").map((q) => q.attendance_date)}
+              onPick={setDayOpen}
+            />
             <p className="mt-3 flex items-center gap-1.5 text-xs text-slate-500">
               <Icon icon="tabler:hand-click" className="text-sm text-emerald-700" />
               Tap a day to see when you checked in and out, or to ask HR to fix it.
@@ -524,41 +424,11 @@ export default function MyProfile() {
           {myRequests && myRequests.length > 0 && (
             <section className={`${cardClass} p-4`}>
               <SectionTitle icon="tabler:clock-edit" title="My attendance change requests" />
-              <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-                {myRequests.map((q) => {
-                  const st = STATUS_STYLES[q.status];
-                  return (
-                    <li key={q.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center">
-                      <button type="button" onClick={() => setDayOpen(q.attendance_date)} className="min-w-0 flex-1 text-left">
-                        <div className="text-sm font-semibold text-slate-900 hover:underline dark:text-slate-100">
-                          {format(parseISO(q.attendance_date), "EEE d MMM yyyy")}
-                          <span className="ml-2 font-normal text-slate-500">→ {describeRequest(q)}</span>
-                        </div>
-                        <div className="mt-0.5 text-xs text-slate-500">
-                          {q.request_no} · “{q.reason}”
-                          {q.decision_note && q.status !== "cancelled" ? ` · HR: “${q.decision_note}”` : ""}
-                        </div>
-                      </button>
-                      <div className="flex items-center gap-1.5">
-                        <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${st.className}`}>
-                          <Icon icon={st.icon} className="text-sm" />
-                          {st.label}
-                        </span>
-                        {q.status === "pending" && (
-                          <button
-                            type="button"
-                            onClick={() => void withdrawChange(q)}
-                            className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40"
-                          >
-                            <Icon icon="tabler:arrow-back-up" />
-                            Withdraw
-                          </button>
-                        )}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
+              <ChangeRequestList
+                requests={myRequests}
+                onOpenDay={setDayOpen}
+                onWithdraw={(q) => void withdrawChange(q)}
+              />
             </section>
           )}
         </>
@@ -589,20 +459,7 @@ export default function MyProfile() {
         />
       )}
 
-      {proofFor && (
-        <Dialog open onOpenChange={(next) => !next && setProofFor(null)}>
-          <DialogContent className="max-w-md">
-            <DialogTitle className="flex items-center gap-2 text-lg font-bold text-slate-900 dark:text-slate-100">
-              <Icon icon="tabler:paperclip" className="text-2xl text-emerald-700" />
-              Proof for {proofFor.leave_no}
-            </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
-              {proofFor.leave_type_name} · {formatLeaveRange(proofFor.start_date, proofFor.end_date)}
-            </DialogDescription>
-            <AttachmentLinks module="leave" recordId={proofFor.id} title="Files" />
-          </DialogContent>
-        </Dialog>
-      )}
+      {proofFor && <LeaveProofDialog request={proofFor} onClose={() => setProofFor(null)} />}
     </div>
   );
 }

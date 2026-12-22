@@ -52,6 +52,15 @@ export interface EmployeeBenefit extends EmployeeBenefitInput {
   updated_at: string;
 }
 
+/** Employee Portal → My Benefits. GET /api/me/benefits */
+export interface MyBenefits {
+  benefits: EmployeeBenefit[];
+  /** Turns daily allowances into a monthly value. */
+  working_days_per_week: number;
+  /** The company's email, for questions about benefits. */
+  contact_email: string | null;
+}
+
 export interface EmployeeBenefitNote {
   id: string;
   body: string;
