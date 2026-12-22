@@ -303,7 +303,7 @@ export default function AttendanceRecordsTab({
                             {state === "on_leave" ? (
                               <Hint label="Confirm they're on leave">
                                 <button type="button" aria-label={`Confirm ${row.name} is on leave`} disabled={busy} onClick={() => void onQuick([row.id], "leave")} className={iconButton}>
-                                  <Icon icon="tabler:beach" className={STATE_STYLES.leave.mark} />
+                                  <Icon icon="tabler:clock" className={STATE_STYLES.leave.mark} />
                                 </button>
                               </Hint>
                             ) : (

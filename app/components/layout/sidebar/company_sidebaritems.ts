@@ -55,26 +55,30 @@ export const getCompanySidebarItems = (slug: string): MenuItem[] => [
         id: "Employee Portal",
         employeesOnly: true,
         name: "Employee Portal",
-        icon: "tabler:user-square-rounded",
+        icon: "tabler:users",
         children: [
           {
             id: "My Attendance",
             name: "My Attendance",
+            icon: "tabler:calendar-event",
             url: `/${slug}/portal/attendance`,
           },
           {
             id: "My Leave",
             name: "My Leave",
+            icon: "tabler:calendar-plus",
             url: `/${slug}/portal/leave`,
           },
           {
             id: "My Benefits",
             name: "My Benefits",
+            icon: "tabler:gift",
             url: `/${slug}/portal/benefits`,
           },
           {
             id: "My Profile",
             name: "My Profile",
+            icon: "tabler:user",
             url: `/${slug}/profile`,
           },
         ],
@@ -84,7 +88,7 @@ export const getCompanySidebarItems = (slug: string): MenuItem[] => [
         name: "Finance",
         id: "Finance",
         // icon: "solar:wallet-money-linear",
-        icon:"iconmind:data-warehouse-outline-thin",
+        icon: "tabler:database",
         // icon: "/images/side-bar/finance.svg",
         children: [
           {
@@ -264,7 +268,7 @@ export const getCompanySidebarItems = (slug: string): MenuItem[] => [
         id: "Reports",
         name: "Reports",
         // icon: "solar:chart-2-linear",   
-        icon: "uix-solid:sales-up",   
+        icon: "tabler:chart-histogram",   
         // icon: "/images/side-bar/reports.svg",
         children: [
           {
@@ -280,18 +284,19 @@ export const getCompanySidebarItems = (slug: string): MenuItem[] => [
         id: "Human Resources",
         name: "HR",
         // icon: "/images/side-bar/finance.svg",
-        icon: "bi:people",
+        icon: "tabler:calendar-user",
         // icon: "solar:users-group-two-rounded-linear",
         children: [
           {
             id: "HR Dashboard",
             name: "HR Dashboard",
+            icon: "tabler:layout-dashboard",
             url: `/${slug}/hr/dashboard`,
           },
           {
             id: "Employees",
             name: "Employees",
-            // icon: "solar:user-id-linear",
+            icon: "tabler:users",
             url: `/${slug}/hr/employees`,
           },
           // {
@@ -309,13 +314,13 @@ export const getCompanySidebarItems = (slug: string): MenuItem[] => [
           {
             id: "Leaves",
             name: "Leaves",
-            // icon: "solar:calendar-mark-linear",
+            icon: "tabler:calendar-plus",
             url: `/${slug}/hr/leaves`,
           },
           {
             id: "Attendance",
             name: "Attendance",
-            // icon: "solar:clock-circle-linear",
+            icon: "tabler:calendar-event",
             url: `/${slug}/hr/attendance`,
           },
         ],
@@ -325,7 +330,7 @@ export const getCompanySidebarItems = (slug: string): MenuItem[] => [
         id: "Energy",
         name: "Energy",
         // icon: "griddy-icons:solar-energy-alt-filled",
-        icon: "arcticons:homewizard-energy",
+        icon: "tabler:plug",
         // icon: "/images/side-bar/energy.svg",
         children: [
           {

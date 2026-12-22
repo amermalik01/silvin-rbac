@@ -365,7 +365,7 @@ export default function LeaveManagement() {
         <aside className="space-y-4 xl:col-span-3">
           <PeopleList
             title="Off today"
-            icon="tabler:beach"
+            icon="tabler:calendar-plus"
             rows={summary?.offToday}
             empty="Everyone is in today."
             showDates={false}

@@ -51,7 +51,7 @@ export default function LeaveCalendar({ settings, refreshKey }: { settings: Leav
   const next = upcoming[0];
 
   return (
-    <PortalCard icon="tabler:calendar-event" title="Upcoming Leave">
+    <PortalCard icon="tabler:calendar" title="Upcoming Leave">
       <CalendarHeader month={month} onChange={setMonth} />
       <CalendarDays
         month={month}

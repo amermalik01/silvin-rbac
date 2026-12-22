@@ -82,20 +82,20 @@ export default function MyAttendance() {
   const monthName = monthKey ? format(parseISO(`${monthKey}-01`), "MMMM") : "";
 
   const stats: { icon: string; label: string; value: string; sub?: string; aside?: { text: string; tone?: "neutral" | "warn" } }[] = [
-    { icon: "tabler:chart-donut", label: "Attendance", value: rate === null ? "—" : `${rate}%`, aside: { text: monthName } },
+    { icon: "tabler:calendar", label: "Attendance", value: rate === null ? "—" : `${rate}%`, aside: { text: monthName } },
     {
-      icon: "tabler:calendar-check",
+      icon: "tabler:circle-check",
       label: "Present Days",
       value: String(present + halfDays),
       aside: late ? { text: `${late} late`, tone: "warn" } : undefined,
     },
     {
-      icon: "tabler:clock-hour-4",
+      icon: "tabler:clock",
       label: "Hours Worked",
       value: `${Math.floor(worked / 60)}h ${worked % 60}m`,
       aside: overtime ? { text: `${duration(overtime)} overtime` } : undefined,
     },
-    { icon: "tabler:calendar-x", label: "Absent Days", value: String(absent) },
+    { icon: "tabler:coffee", label: "Absent Days", value: String(absent) },
   ];
 
   return (
@@ -132,8 +132,8 @@ export default function MyAttendance() {
         ))}
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_minmax(0,1fr)]">
-        <PortalCard icon="tabler:calendar-month" title="Attendance Calendar">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1fr)]">
+        <PortalCard icon="tabler:calendar-event" title="Attendance Calendar">
           {data ? (
             <>
               <CalendarHeader month={monthKey} max={today?.slice(0, 7)} onChange={setPickedMonth} />

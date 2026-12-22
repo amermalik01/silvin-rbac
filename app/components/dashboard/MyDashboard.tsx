@@ -93,7 +93,7 @@ const SHORTCUTS: { label: string; icon: string; path: string }[] = [
   { label: "Purchase Orders", icon: "tabler:package", path: "/purchases/purchase-orders" },
   { label: "Items", icon: "tabler:box", path: "/inventory/items" },
   { label: "Employees", icon: "tabler:id-badge-2", path: "/hr/employees" },
-  { label: "Leaves", icon: "tabler:beach", path: "/hr/leaves" },
+  { label: "Leaves", icon: "tabler:calendar-plus", path: "/hr/leaves" },
   { label: "Reports", icon: "tabler:report-analytics", path: "/reports" },
 ];
 
@@ -243,7 +243,7 @@ export default function MyDashboard({ slug }: { slug: string }) {
           <div className="grid gap-2">
             {[
               { label: "Check in / out", icon: "tabler:clock-check", hint: "Record your attendance" },
-              { label: "Request leave", icon: "tabler:beach", hint: "See your balance and apply" },
+              { label: "Request leave", icon: "tabler:calendar-plus", hint: "See your balance and apply" },
               { label: "My profile", icon: "tabler:user-circle", hint: "Your details and password" },
             ].map((a) => (
               <Link

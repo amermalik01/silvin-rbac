@@ -44,7 +44,7 @@ export const STATE_STYLES: Record<
   absent: {
     label: "Absent",
     short: "A",
-    icon: "tabler:user-x",
+    icon: "tabler:circle-x",
     mark: "text-rose-600 dark:text-rose-400",
     chip: "bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:ring-rose-900",
     cell: "bg-rose-500 text-white",
@@ -53,7 +53,7 @@ export const STATE_STYLES: Record<
   leave: {
     label: "On leave",
     short: "Lv",
-    icon: "tabler:beach",
+    icon: "tabler:clock",
     mark: "text-amber-600 dark:text-amber-400",
     chip: "bg-amber-50 text-amber-800 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:ring-amber-900",
     cell: "bg-amber-400 text-amber-950",
@@ -62,7 +62,7 @@ export const STATE_STYLES: Record<
   on_leave: {
     label: "On approved leave",
     short: "Lv",
-    icon: "tabler:beach",
+    icon: "tabler:clock",
     mark: "text-amber-600 dark:text-amber-400",
     chip: "bg-amber-50 text-amber-800 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:ring-amber-900",
     cell: "bg-amber-100 text-amber-800 ring-1 ring-inset ring-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:ring-amber-800",
@@ -110,8 +110,8 @@ export const STATE_STYLES: Record<
 export const STATUS_CHOICES: { value: AttendanceStatus; label: string; help: string; icon: string }[] = [
   { value: "present", label: "Present", help: "Came in for the day", icon: "tabler:circle-check" },
   { value: "half_day", label: "Half day", help: "Worked part of the day", icon: "tabler:circle-half-2" },
-  { value: "absent", label: "Absent", help: "Didn't come in", icon: "tabler:user-x" },
-  { value: "leave", label: "On leave", help: "Off on leave", icon: "tabler:beach" },
+  { value: "absent", label: "Absent", help: "Didn't come in", icon: "tabler:circle-x" },
+  { value: "leave", label: "On leave", help: "Off on leave", icon: "tabler:clock" },
   { value: "holiday", label: "Holiday", help: "Public or company holiday", icon: "tabler:confetti" },
 ];
 

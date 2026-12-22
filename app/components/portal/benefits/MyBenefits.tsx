@@ -64,11 +64,11 @@ export default function MyBenefits() {
   const cards = [
     { label: "Assigned Benefits", value: totals?.assigned, icon: "tabler:gift", hint: "Benefits you have, without ended ones" },
     { label: "Active", value: totals?.active, icon: "tabler:circle-check", hint: "Benefits running now" },
-    { label: "Pending", value: totals?.pending, icon: "tabler:clock-pause", hint: "Benefits that haven't started yet" },
+    { label: "Pending", value: totals?.pending, icon: "lucide:circle-pause", hint: "Benefits that haven't started yet" },
     {
       label: "Expiring Soon",
       value: totals?.expiring,
-      icon: "tabler:clock-exclamation",
+      icon: "tabler:clock",
       hint: `Active benefits ending in the next ${EXPIRING_DAYS} days`,
     },
   ];
@@ -127,14 +127,15 @@ export default function MyBenefits() {
         {totals && (
           <div className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-1">
             <PortalCard icon="tabler:report-money" title="Benefit Summary">
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-lg bg-emerald-50 p-4 dark:bg-emerald-950/30">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg bg-emerald-50 p-3 dark:bg-emerald-950/30">
+                <Icon icon="tabler:coins" className="shrink-0 text-3xl text-emerald-700 dark:text-emerald-400" />
                 <div>
-                  <div className="text-xs text-slate-600 dark:text-slate-300">Total Monthly Benefit Value</div>
-                  <div className="text-2xl font-bold tabular-nums text-emerald-800 dark:text-emerald-300">
+                  <div className="text-xs text-slate-600 dark:text-slate-300">Monthly Benefit Value</div>
+                  <div className="text-xl font-bold tabular-nums text-emerald-800 dark:text-emerald-300">
                     {formatMoney(totals.monthly, currency)}
                   </div>
                 </div>
-                <div>
+                <div className="border-l border-emerald-200 pl-4 dark:border-emerald-900">
                   <div className="text-xs text-slate-600 dark:text-slate-300">Annual Benefit Value</div>
                   <div className="text-lg font-bold tabular-nums text-slate-900 dark:text-slate-100">
                     {formatMoney(totals.annual, currency)}
@@ -151,7 +152,7 @@ export default function MyBenefits() {
               </ul>
             </PortalCard>
 
-            <PortalCard icon="tabler:file-description" title="Benefit Details">
+            <PortalCard icon="tabler:calendar" title="Benefit Details">
               <div className="space-y-2">
                 <button
                   type="button"

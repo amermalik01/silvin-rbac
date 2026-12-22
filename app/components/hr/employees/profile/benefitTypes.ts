@@ -43,7 +43,7 @@ export const BENEFIT_TYPES: BenefitTypeInfo[] = [
   {
     type: "health_insurance",
     label: "Health Insurance",
-    icon: "tabler:shield-plus",
+    icon: "lucide:heart-pulse",
     period: "month",
     fields: [
       { key: "provider", label: "Provider", placeholder: "Bupa" },
@@ -77,7 +77,7 @@ export const BENEFIT_TYPES: BenefitTypeInfo[] = [
   {
     type: "pension",
     label: "Pension",
-    icon: "tabler:pig-money",
+    icon: "tabler:coins",
     period: "month",
     fields: [
       { key: "provider", label: "Provider", placeholder: "NEST" },

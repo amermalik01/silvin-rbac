@@ -60,7 +60,7 @@ function SectionTitle({ icon, title, children }: { icon: string; title: string; 
 const ADMIN_LINKS = [
   { href: "hr/employees", label: "Employees", icon: "tabler:users" },
   { href: "hr/attendance", label: "Attendance", icon: "tabler:fingerprint" },
-  { href: "hr/leaves", label: "Leaves", icon: "tabler:beach" },
+  { href: "hr/leaves", label: "Leaves", icon: "tabler:calendar-plus" },
   { href: "setup/system/roles", label: "Roles & access", icon: "tabler:shield-lock" },
 ];
 
@@ -225,7 +225,7 @@ export default function MyProfile() {
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
             {/* LEAVE */}
             <section className={`${cardClass} p-4 xl:col-span-2`}>
-              <SectionTitle icon="tabler:beach" title={`My leave · ${year}`}>
+              <SectionTitle icon="tabler:calendar-plus" title={`My leave · ${year}`}>
                 <button
                   type="button"
                   disabled={!leaveOptions}
@@ -353,7 +353,7 @@ export default function MyProfile() {
                 />
                 <Detail icon="tabler:map-pin" label="Location" value={[emp.city, emp.country].filter(Boolean).join(", ")} />
                 <Detail
-                  icon="tabler:beach"
+                  icon="tabler:calendar-plus"
                   label="Holidays a year"
                   value={emp.entitled_holidays === null ? null : formatLeaveDays(emp.entitled_holidays)}
                 />

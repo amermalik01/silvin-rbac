@@ -7,7 +7,7 @@ import { useState } from "react";
 import { Icon } from "@iconify/react";
 import { format, parseISO } from "date-fns";
 
-import { STATE_STYLES, clock, duration, recordState } from "@/app/components/hr/attendance/attendanceUi";
+import { STATE_STYLES, clock, recordState } from "@/app/components/hr/attendance/attendanceUi";
 import type { AttendanceRecord } from "@/types/hr/attendance";
 
 import { PortalCard } from "../PortalCard";
@@ -29,7 +29,7 @@ export default function RecentAttendance({
 
   return (
     <PortalCard
-      icon="tabler:list-details"
+      icon="tabler:list"
       title="Recent Attendance"
       className={className}
       actions={
@@ -78,7 +78,7 @@ export default function RecentAttendance({
                     <td className="whitespace-nowrap px-1.5 py-2.5 tabular-nums">{clock(r.check_in)}</td>
                     <td className="whitespace-nowrap px-1.5 py-2.5 tabular-nums">{clock(r.check_out)}</td>
                     <td className="whitespace-nowrap px-1.5 py-2.5 tabular-nums">
-                      {r.worked_minutes > 0 ? duration(r.worked_minutes) : "—"}
+                      {r.worked_minutes > 0 ? `${Math.floor(r.worked_minutes / 60)}h ${r.worked_minutes % 60}m` : "—"}
                     </td>
                     <td className="whitespace-nowrap px-1.5 py-2.5">
                       <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${style.chip}`}>

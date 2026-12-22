@@ -33,6 +33,7 @@ import {
   fetchData,
   initials,
   primaryButtonClass,
+  leaveIcon,
 } from "../leaves/leaveUi";
 
 const Chart = dynamic(() => import("react-apexcharts"), { ssr: false });
@@ -192,11 +193,6 @@ const UPDATE_ICON: Record<HrDashboardUpdate["kind"], { icon: string; tone: strin
 /* ------------------------------------------------------------------ */
 /* Leave taken: everyone, or one person picked with the search box      */
 /* ------------------------------------------------------------------ */
-
-function leaveIcon(name: string): string {
-  if (/annual/i.test(name)) return "tabler:beach";
-  return /sick/i.test(name) ? "tabler:first-aid-kit" : "tabler:calendar";
-}
 
 function LeaveTaken({ leave }: { leave: HrDashboardData["leave"] }) {
   const [employeeId, setEmployeeId] = useState("");

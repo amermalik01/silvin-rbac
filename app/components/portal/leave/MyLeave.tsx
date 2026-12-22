@@ -11,7 +11,7 @@ import useSWR from "swr";
 
 import { KpiCard } from "@/app/components/dashboard/dashboardUi";
 import LeaveRequestDialog from "@/app/components/hr/leaves/LeaveRequestDialog";
-import { fetchData, primaryButtonClass } from "@/app/components/hr/leaves/leaveUi";
+import { fetchData, leaveIcon, primaryButtonClass } from "@/app/components/hr/leaves/leaveUi";
 import { KPI_TONE_ORDER } from "@/app/components/shared/kpiTones";
 import { WEEKDAYS, formatClock, formatLeaveDays } from "@/lib/hr/leave-days";
 import type { LeaveBalance, LeaveOptions, LeaveRequest, LeaveSettings, LeaveSummary } from "@/types/hr/leave";
@@ -26,13 +26,6 @@ import LeaveRequestTable from "./LeaveRequestTable";
 import NewLeaveRequest from "./NewLeaveRequest";
 
 const amount = (days: number) => String(Math.round(days * 100) / 100);
-
-function leaveIcon(name: string): string {
-  if (/sick/i.test(name)) return "tabler:first-aid-kit";
-  if (/unpaid/i.test(name)) return "tabler:wallet-off";
-  if (/compas|compen/i.test(name)) return "tabler:heart-handshake";
-  return "tabler:beach";
-}
 
 /** Pages show four stat cards at most. */
 const MAX_CARDS = 4;
@@ -104,7 +97,7 @@ export default function MyLeave() {
   return (
     <PortalPage
       title="My Leave"
-      icon="tabler:calendar-heart"
+      icon="tabler:calendar"
       description="Request leave and track your balances and approvals."
       actions={
         <>
@@ -130,7 +123,7 @@ export default function MyLeave() {
             </button>
           </div>
           <button type="button" disabled={!options} onClick={() => openRequest(null)} className={primaryButtonClass}>
-            <Icon icon="tabler:plus" className="text-lg" />
+            <Icon icon="tabler:circle-plus" className="text-lg" />
             Request Leave
           </button>
         </>
@@ -162,7 +155,7 @@ export default function MyLeave() {
               />
             ))
           : KPI_TONE_ORDER.map((tone) => (
-              <KpiCard key={tone} tone={tone} icon="tabler:beach" label="Leave" value="" loading />
+              <KpiCard key={tone} tone={tone} icon="tabler:calendar" label="Leave" value="" loading />
             ))}
       </div>
 
@@ -178,7 +171,7 @@ export default function MyLeave() {
             />
           )}
           <PortalCard
-            icon="tabler:list-details"
+            icon="tabler:list"
             title={`My Leave Requests · ${year}`}
             actions={
               waiting > 0 && (
@@ -208,7 +201,7 @@ export default function MyLeave() {
           <div className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-1">
             <LeaveCalendar settings={options.settings} refreshKey={refreshKey} />
             {summary && (
-              <PortalCard icon="tabler:shield-check" title="Leave Policy">
+              <PortalCard icon="tabler:shield" title="Leave Policy">
                 <PolicyList rules={policyRules(balances, options.settings)} />
               </PortalCard>
             )}

@@ -233,7 +233,7 @@ export default function AttendanceManagement() {
     {
       label: "Total Employees",
       value: shownDay && String(shownDay.rows.length),
-      icon: "tabler:users-group",
+      icon: "heroicons:user-group",
       hint: "Show everyone",
       status: "",
     },
@@ -245,7 +245,7 @@ export default function AttendanceManagement() {
       hint: `Show who was in ${dayName}`,
       status: "in",
     },
-    { label: "On Leave", value: tally && String(tally.leave), icon: "tabler:beach", hint: `Show who is on leave ${dayName}`, status: "leave" },
+    { label: "On Leave", value: tally && String(tally.leave), icon: "tabler:clock", hint: `Show who is on leave ${dayName}`, status: "leave" },
     { label: "Absent", value: tally && String(tally.absent), icon: "tabler:circle-x", hint: `Show who was absent ${dayName}`, status: "absent" },
   ];
 
@@ -277,7 +277,7 @@ export default function AttendanceManagement() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
-            <Icon icon="tabler:calendar-check" className="text-[26px]" />
+            <Icon icon="tabler:calendar-month" className="text-[26px]" />
           </span>
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Attendance</h1>

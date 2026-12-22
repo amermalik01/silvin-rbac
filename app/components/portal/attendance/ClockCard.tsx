@@ -14,7 +14,7 @@ import type { AttendanceNetwork, AttendanceOptions, MyAttendanceDay } from "@/ty
 
 const NETWORK: Record<AttendanceNetwork["status"], { icon: string; label: string; chip: string }> = {
   approved: {
-    icon: "tabler:shield-check",
+    icon: "tabler:shield",
     label: "IP Secured – Within Approved Network",
     chip: "bg-emerald-100 text-emerald-900 dark:bg-emerald-900/60 dark:text-emerald-200",
   },
@@ -80,7 +80,7 @@ export default function ClockCard({
         className={`${ready ? primaryButtonClass : secondaryButtonClass} w-full sm:w-36`}
       >
         <Icon
-          icon={ready && clocking ? "tabler:loader-2" : kind === "in" ? "tabler:player-play" : "tabler:logout-2"}
+          icon={ready && clocking ? "tabler:loader-2" : kind === "in" ? "lucide:circle-play" : "lucide:circle-stop"}
           className={`text-lg ${ready && clocking ? "animate-spin" : ""}`}
         />
         {kind === "in" ? "Clock In" : "Clock Out"}

@@ -58,9 +58,9 @@ export default function LeaveRequestTable({
                     </button>
                   )}
                 </td>
-                <td className="whitespace-nowrap px-2 py-2.5">
+                <td className="px-2 py-2.5">
                   <span className="inline-flex items-center gap-1.5">
-                    <span className={`h-2 w-2 rounded-full ${COLOR_STYLES[r.leave_type_color].dot}`} />
+                    <span className={`h-2 w-2 shrink-0 rounded-full ${COLOR_STYLES[r.leave_type_color].dot}`} />
                     {r.leave_type_name}
                   </span>
                 </td>
@@ -78,7 +78,7 @@ export default function LeaveRequestTable({
                 </td>
                 <td className="whitespace-nowrap px-2 py-2.5">{r.decided_by_name ?? "—"}</td>
                 {anyWaiting && (
-                  <td className="whitespace-nowrap px-3 py-1.5 text-right">
+                  <td className="whitespace-nowrap px-1 py-1.5 text-right">
                     {r.status === "pending" && (
                       <>
                         <button
