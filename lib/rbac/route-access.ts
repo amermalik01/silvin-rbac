@@ -17,6 +17,7 @@ const OPEN_PATHS = new Set([
   "/portal/attendance",
   "/portal/leave",
   "/portal/benefits",
+  "/portal/documents",
 ]);
 
 const ROUTE_RULES: Record<string, RouteRequirement> = {

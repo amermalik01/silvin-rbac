@@ -131,6 +131,20 @@ export default function AttachmentPicker({ files, onChange, disabled = false, hi
   );
 }
 
+/** UploadThing keeps waiting if its server step fails, so give up after a while instead of hanging the form. */
+export async function withUploadTimeout<T>(upload: Promise<T>): Promise<T> {
+  let timer: number | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = window.setTimeout(() => reject(new Error("The upload took too long")), UPLOAD_TIMEOUT_MS);
+  });
+
+  try {
+    return await Promise.race([upload, timeout]);
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
 /** Uploads files chosen with AttachmentPicker against a saved record. */
 export function useAttachmentUpload() {
   const { startUpload, isUploading } = useUploadThing("attachmentUploader");
@@ -138,18 +152,8 @@ export function useAttachmentUpload() {
   const upload = async (module: string, recordId: string, files: File[], folder = "General"): Promise<void> => {
     if (!files.length) return;
 
-    // UploadThing keeps waiting if its server step fails, so give up after a while instead of hanging the form.
-    let timer: number | undefined;
-    const timeout = new Promise<never>((_, reject) => {
-      timer = window.setTimeout(() => reject(new Error("The upload took too long")), UPLOAD_TIMEOUT_MS);
-    });
-
-    try {
-      const result = await Promise.race([startUpload(files, { module, recordId, folder }), timeout]);
-      if (!result) throw new Error("The files could not be uploaded");
-    } finally {
-      window.clearTimeout(timer);
-    }
+    const result = await withUploadTimeout(startUpload(files, { module, recordId, folder }));
+    if (!result) throw new Error("The files could not be uploaded");
 
     // Any file list already shown for this record picks up the new files.
     await mutate(attachmentsKey(module, recordId));

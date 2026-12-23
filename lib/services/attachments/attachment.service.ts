@@ -25,7 +25,8 @@ export class AttachmentService {
       `
       SELECT a.id, a.module, a.record_id, COALESCE(a.folder, '${DEFAULT_FOLDER}') AS folder,
              a.file_name, a.file_key, a.file_path, a.file_size, a.mime_type,
-             a.created_at, a.uploaded_by AS created_by, u.name AS created_by_name
+             a.created_at, a.uploaded_by AS created_by, u.name AS created_by_name,
+             to_char(a.expiry_date, 'YYYY-MM-DD') AS expiry_date, a.visible_to_employee
       FROM attachments a
       LEFT JOIN users u ON u.id = a.uploaded_by
       WHERE a.company_id = $1 AND a.module = $2 AND a.record_id = $3

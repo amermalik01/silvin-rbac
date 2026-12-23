@@ -58,6 +58,12 @@ type SectionProps = {
 const PHOTO_TYPES = ["image/jpeg", "image/png"];
 const PHOTO_MAX_BYTES = 2 * 1024 * 1024;
 
+/** Why a picture can't be used as a profile photo, or null when it can. */
+export function photoProblem(file: File): string | null {
+  if (!PHOTO_TYPES.includes(file.type)) return "Use a JPG or PNG picture.";
+  return file.size > PHOTO_MAX_BYTES ? "The picture must be 2 MB or smaller." : null;
+}
+
 /* ---------------- Basic Information ---------------- */
 
 export function BasicInfoSection({
@@ -78,9 +84,9 @@ export function BasicInfoSection({
 
   const pickPhoto = (file: File | undefined) => {
     if (!file || !onPhotoPick) return;
-    if (!PHOTO_TYPES.includes(file.type)) return onPhotoPick(null, "Use a JPG or PNG picture.");
-    if (file.size > PHOTO_MAX_BYTES) return onPhotoPick(null, "The picture must be 2 MB or smaller.");
-    onPhotoPick(file);
+    const problem = photoProblem(file);
+    if (problem) onPhotoPick(null, problem);
+    else onPhotoPick(file);
   };
 
   return (

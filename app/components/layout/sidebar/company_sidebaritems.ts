@@ -76,6 +76,12 @@ export const getCompanySidebarItems = (slug: string): MenuItem[] => [
             url: `/${slug}/portal/benefits`,
           },
           {
+            id: "My Documents",
+            name: "My Documents",
+            icon: "tabler:file-text",
+            url: `/${slug}/portal/documents`,
+          },
+          {
             id: "My Profile",
             name: "My Profile",
             icon: "tabler:user",

@@ -7,7 +7,6 @@
 
 import { type Dispatch, type ReactNode, type SetStateAction } from "react";
 
-import AttachmentLinks from "@/app/components/shared/AttachmentLinks";
 import type { Employee } from "@/types/hr/employee";
 
 import {
@@ -19,6 +18,7 @@ import {
   JobSection,
   type EmployeeErrors,
 } from "../profile/EmployeeFormSections";
+import EmployeeDocumentList from "../profile/EmployeeDocumentList";
 import { ProfileCard } from "../profile/profileUi";
 import { useEmployeeLookups } from "../profile/useEmployeeLookups";
 
@@ -77,13 +77,15 @@ export default function EmployeeGeneralTab({
           <div className="space-y-3">
             <DocumentsSection files={documents} onFilesChange={onDocumentsChange} />
             {employee.id && (
-              <AttachmentLinks module="employee" recordId={employee.id} title="Already on file" emptyText="None yet." />
+              <ProfileCard title="Already on file" icon="tabler:paperclip">
+                <EmployeeDocumentList employeeId={employee.id} emptyText="None yet." />
+              </ProfileCard>
             )}
           </div>
         ) : (
           <ProfileCard title="Documents" icon="tabler:paperclip">
             {employee.id ? (
-              <AttachmentLinks module="employee" recordId={employee.id} title="Files on record" emptyText="No documents yet." />
+              <EmployeeDocumentList employeeId={employee.id} emptyText="No documents yet." />
             ) : (
               <p className="text-sm text-slate-500">No documents yet.</p>
             )}

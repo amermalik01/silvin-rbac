@@ -13,6 +13,10 @@ export interface AttachmentRecord {
   created_at: string;
   created_by: string | null;
   created_by_name: string | null;
+  /** yyyy-MM-dd, for documents that run out. */
+  expiry_date: string | null;
+  /** Employee files: whether the employee sees it in My Documents. */
+  visible_to_employee: boolean;
 }
 
 export interface AttachmentFolderOption {
