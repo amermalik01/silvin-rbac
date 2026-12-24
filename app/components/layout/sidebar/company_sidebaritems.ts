@@ -76,6 +76,12 @@ export const getCompanySidebarItems = (slug: string): MenuItem[] => [
             url: `/${slug}/portal/benefits`,
           },
           {
+            id: "My Expenses",
+            name: "My Expenses",
+            icon: "tabler:receipt",
+            url: `/${slug}/portal/expenses`,
+          },
+          {
             id: "My Documents",
             name: "My Documents",
             icon: "tabler:file-text",
@@ -328,6 +334,12 @@ export const getCompanySidebarItems = (slug: string): MenuItem[] => [
             name: "Attendance",
             icon: "tabler:calendar-event",
             url: `/${slug}/hr/attendance`,
+          },
+          {
+            id: "Expenses",
+            name: "Expenses",
+            icon: "tabler:receipt",
+            url: `/${slug}/hr/expenses`,
           },
         ],
       },

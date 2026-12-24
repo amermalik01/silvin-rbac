@@ -18,7 +18,11 @@ const OPEN_PATHS = new Set([
   "/portal/leave",
   "/portal/benefits",
   "/portal/documents",
+  "/portal/expenses",
 ]);
+
+/** Pages under an open path that are open too, e.g. a new claim. */
+const OPEN_PREFIXES = ["/portal/expenses/"];
 
 const ROUTE_RULES: Record<string, RouteRequirement> = {
   "/finance/chart-of-accounts": "finance.view",
@@ -59,6 +63,7 @@ const ROUTE_RULES: Record<string, RouteRequirement> = {
   "/hr/employees": "employees.view",
   "/hr/leaves": "hr_leave.view",
   "/hr/attendance": "hr_attendance.view",
+  "/hr/expenses": "employee_expenses.view",
   "/hr/departments": "hr_department.view",
   "/hr/designations": "hr_designation.view",
   "/hr": "hr.view",
@@ -87,7 +92,9 @@ export function requirementForPath(path: string): RouteRequirement | null {
     (p) => path === p || path.startsWith(`${p}/`),
   );
 
-  if (!match) return OPEN_PATHS.has(path) ? null : "admin";
+  if (!match) {
+    return OPEN_PATHS.has(path) || OPEN_PREFIXES.some((p) => path.startsWith(p)) ? null : "admin";
+  }
 
   const rule = ROUTE_RULES[match];
 

@@ -371,6 +371,7 @@ export default function HrDashboard() {
     { label: "Employees", path: "/hr/employees" },
     { label: "Attendance", path: "/hr/attendance" },
     { label: "Leave", path: "/hr/leaves" },
+    { label: "Expenses", path: "/hr/expenses" },
   ].filter((t) => t.active || open(t.path));
 
   const quickActions = [

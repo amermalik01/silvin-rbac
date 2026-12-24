@@ -11,6 +11,8 @@ import { AttachmentError, authorizeAttachment } from "@/lib/services/attachments
 import { EMAIL_SOURCES, EMAIL_TEMPLATE_KEYS } from "@/types/email";
 import { AttachmentService } from "@/lib/services/attachments/attachment.service";
 import { EmployeeDocumentService } from "@/lib/services/hr/employee-document.service";
+import { ExpenseError } from "@/lib/services/hr/expense-error";
+import { ExpenseReceiptService } from "@/lib/services/hr/expense-receipt.service";
 import { myDocumentUploadSchema } from "@/lib/validations/hr/employee-document.schema";
 import { runQuery } from "@/lib/db";
 
@@ -145,6 +147,37 @@ export const OurFileRouter = {
       } catch (error) {
         console.error("Failed to save document:", error);
         throw new UploadThingError("File uploaded but the document could not be saved");
+      }
+    }),
+
+  // A receipt for one line of an expense claim that can still be changed (Employee Portal and HR → Expenses).
+  expenseReceipt: f({
+    pdf: { maxFileSize: "8MB", maxFileCount: 10 },
+    "image/jpeg": { maxFileSize: "8MB", maxFileCount: 10 },
+    "image/png": { maxFileSize: "8MB", maxFileCount: 10 },
+  })
+    .input(z.object({ claimId: z.guid(), lineId: z.guid() }))
+    .middleware(async ({ input }) => {
+      try {
+        return { ...(await ExpenseReceiptService.authorizeUpload(input.claimId, input.lineId)), ...input };
+      } catch (err) {
+        if (err instanceof ExpenseError) throw new UploadThingError(err.message);
+        throw err;
+      }
+    })
+    .onUploadComplete(async ({ metadata, file }) => {
+      try {
+        const receiptId = await ExpenseReceiptService.add(metadata, {
+          name: file.name,
+          key: file.key,
+          url: file.ufsUrl ?? file.url,
+          size: file.size,
+          type: file.type,
+        });
+        return { receiptId };
+      } catch (error) {
+        console.error("Failed to save receipt:", error);
+        throw new UploadThingError("File uploaded but the receipt could not be saved");
       }
     }),
 
