@@ -8,11 +8,12 @@ import { Icon } from "@iconify/react";
 import RoleManagement from "../system/roles/RoleManagement";
 import UserManagement from "../system/users/UserManagement";
 
+import ApprovalsTab from "./ApprovalsTab";
 import DepartmentsTab from "./departments";
 import DesignationsTab from "./designations";
 import EmployeeTypeTab from "./employee_type";
 
-type TabType = "roles" | "users" | "departments" | "designations" | "employee_type" | "";
+type TabType = "roles" | "users" | "departments" | "designations" | "employee_type" | "approvals" | "";
 
 const tabs: {
   id: TabType;
@@ -43,6 +44,11 @@ const tabs: {
     id: "employee_type",
     label: "Employment Type",
     icon: "solar:table-linear",
+  },
+  {
+    id: "approvals",
+    label: "Approvals",
+    icon: "solar:shield-check-linear",
   },
 ];
 
@@ -130,6 +136,8 @@ export default function HRSetupForm() {
         {activeTab === "designations" && <DesignationsTab />}
 
         {activeTab === "employee_type" && <EmployeeTypeTab />}
+
+        {activeTab === "approvals" && <ApprovalsTab />}
 
         
       </div>
