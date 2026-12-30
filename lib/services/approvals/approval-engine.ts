@@ -1,5 +1,10 @@
 import type { PoolClient } from "pg";
 
+import {
+  notifyApprovalDecision,
+  notifyApprovalRequested,
+  type ApprovalDecisionKind,
+} from "@/lib/services/notifications/approval-notifications";
 import type { ApprovalAction, ApprovalDocumentType, ApprovalStatus } from "@/types/approvals";
 
 import { ensureApprovalSetup } from "./approval.setup";
@@ -211,6 +216,18 @@ export class ApprovalEngine {
       },
     });
 
+    await notifyApprovalRequested({
+      client,
+      companyId: params.companyId,
+      documentType: params.documentType,
+      requestId,
+      recordNo: params.recordNo,
+      title: params.title,
+      actorUserId: params.requesterUserId ?? null,
+      actorName: actor.name,
+      approverUserIds: approversRes.rows.map((row) => row.user_id),
+    });
+
     return requestId;
   }
 
@@ -219,7 +236,12 @@ export class ApprovalEngine {
 
     const actor = await getActorInfo(client, params.companyId, params.actorUserId);
 
-    const updated = await client.query<{ id: string }>(
+    const updated = await client.query<{
+      id: string;
+      record_no: string;
+      title: string;
+      requester_user_id: string | null;
+    }>(
       `
       UPDATE approval_requests
       SET
@@ -230,7 +252,7 @@ export class ApprovalEngine {
         decision_note = CASE WHEN $4::varchar = 'pending' THEN NULL ELSE NULLIF($7, '') END,
         updated_at = now()
       WHERE company_id = $1 AND document_type = $2 AND record_id = $3
-      RETURNING id
+      RETURNING id, record_no, title, requester_user_id
       `,
       [
         params.companyId,
@@ -243,9 +265,10 @@ export class ApprovalEngine {
       ],
     );
 
-    const requestId = updated.rows[0]?.id ?? null;
+    const row = updated.rows[0];
+    const requestId = row?.id ?? null;
 
-    if (requestId) {
+    if (requestId && row) {
       await logApprovalActivity(client, {
         companyId: params.companyId,
         requestId,
@@ -258,6 +281,23 @@ export class ApprovalEngine {
         note: params.note ?? null,
         details: params.details ?? {},
       });
+
+      // 'submitted'/'resubmitted' are routeRequest's business; the rest are decisions.
+      if (params.status !== "pending") {
+        await notifyApprovalDecision({
+          client,
+          companyId: params.companyId,
+          documentType: params.documentType,
+          requestId,
+          recordNo: row.record_no,
+          title: row.title,
+          actorUserId: params.actorUserId,
+          actorName: actor.name,
+          requesterUserId: row.requester_user_id,
+          decision: params.status as ApprovalDecisionKind,
+          note: params.note ?? null,
+        });
+      }
     }
   }
 }

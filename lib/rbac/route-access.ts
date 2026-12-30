@@ -15,6 +15,7 @@ const OPEN_PATHS = new Set([
   "/dashboard",
   "/profile",
   "/portal/approvals",
+  "/portal/notifications",
   "/portal/attendance",
   "/portal/leave",
   "/portal/benefits",

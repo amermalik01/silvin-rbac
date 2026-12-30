@@ -5,6 +5,7 @@ import { runQuery } from "@/lib/db";
 import { AttendanceError } from "@/lib/services/hr/attendance-error";
 import { AttendanceRequestService } from "@/lib/services/hr/attendance-request.service";
 import { EMPLOYEE_NAME, withTransaction } from "@/lib/services/hr/hr-scope";
+import { notifyApprovalDecision } from "@/lib/services/notifications/approval-notifications";
 import { LeaveError } from "@/lib/services/hr/leave-error";
 import { LeaveService } from "@/lib/services/hr/leave.service";
 import type { ApprovalDecisionInput, ApprovalFilterInput, SaveApprovalRulesInput } from "@/lib/validations/approvals.schema";
@@ -672,6 +673,8 @@ export class ApprovalService {
         record_id: string;
         record_no: string;
         requester_employee_id: string | null;
+        requester_user_id: string | null;
+        title: string;
         status: ApprovalStatus;
         is_assigned: boolean;
       }>(
@@ -682,6 +685,8 @@ export class ApprovalService {
           ar.record_id,
           ar.record_no,
           ar.requester_employee_id,
+          ar.requester_user_id,
+          ar.title,
           ar.status,
           ${assigneePredicate(3, 4)} AS is_assigned
         FROM approval_requests ar
@@ -742,6 +747,20 @@ export class ApprovalService {
           via: "my_approvals",
           converted_attendance: input.convert_attendance || undefined,
         },
+      });
+
+      await notifyApprovalDecision({
+        client,
+        companyId: ctx.companyId,
+        documentType: req.document_type,
+        requestId: id,
+        recordNo: req.record_no,
+        title: req.title,
+        actorUserId: ctx.userId,
+        actorName: actor.name,
+        requesterUserId: req.requester_user_id,
+        decision: nextStatus,
+        note: input.note ?? null,
       });
     });
 
