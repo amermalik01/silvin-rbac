@@ -13,6 +13,12 @@ import { DayButton, DayPicker, getDefaultClassNames } from "react-day-picker"
 import { cn } from "@/lib/utils"
 import { Button, buttonVariants } from "@/components/ui/button"
 
+// Without a range react-day-picker only offers the century that ends in the current
+// year, so the dropdowns and the next-month arrow stop dead on 31 December - every
+// date in the year ahead becomes unreachable. Callers can still pass their own bounds.
+const DROPDOWN_YEARS_BACK = 100
+const DROPDOWN_YEARS_AHEAD = 10
+
 function Calendar({
   className,
   classNames,
@@ -21,6 +27,8 @@ function Calendar({
   buttonVariant = "ghost",
   formatters,
   components,
+  startMonth = new Date(new Date().getFullYear() - DROPDOWN_YEARS_BACK, 0, 1),
+  endMonth = new Date(new Date().getFullYear() + DROPDOWN_YEARS_AHEAD, 11, 31),
   ...props
 }: React.ComponentProps<typeof DayPicker> & {
   buttonVariant?: React.ComponentProps<typeof Button>["variant"]
@@ -37,6 +45,8 @@ function Calendar({
         className
       )}
       captionLayout={captionLayout}
+      startMonth={startMonth}
+      endMonth={endMonth}
       formatters={{
         formatMonthDropdown: (date) =>
           date.toLocaleString("default", { month: "short" }),

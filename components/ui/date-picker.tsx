@@ -95,6 +95,11 @@ export function DatePicker({
           <Calendar
             mode="single"
             selected={value}
+            // Keep the month and year dropdowns inside the range the field allows;
+            // Calendar falls back to a wide default when a bound isn't given.
+            startMonth={minDate}
+            endMonth={maxDate}
+            defaultMonth={value ?? minDate ?? undefined}
             disabled={(date) =>
               disabled ||
               (minDate ? date < minDate : false) ||
